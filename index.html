@@ -105,8 +105,8 @@
         .animate-lock-breath-ring { animation: breath-ring 2s infinite; border: 2px solid #ef4444 !important; }
         .locked-overlay { pointer-events: none; filter: grayscale(0.1); opacity: 0.95; }
 
-        .modal-overlay { position: fixed; inset: 0; background: rgba(15, 23, 42, 0.75); backdrop-filter: blur(8px); z-index: 10000; display: flex; align-items: center; justify-content: center; }
-        .modal-content { background: white; width: 95%; max-width: 550px; border-radius: 20px; box-shadow: 0 25px 50px -12px rgba(0,0,0,0.4); overflow: hidden; }
+        .modal-overlay { position: fixed; inset: 0; background: rgba(15, 23, 42, 0.75); backdrop-filter: blur(8px); z-index: 10000; display: flex; align-items: center; justify-content: center; overflow-y: auto; padding: 8px; }
+        .modal-content { background: white; width: 95%; max-width: 550px; border-radius: 20px; box-shadow: 0 25px 50px -12px rgba(0,0,0,0.4); overflow: hidden; margin: auto; }
         .stepper-btn { padding: 2px; border-radius: 4px; background: #f1f5f9; transition: all 0.2s; color: #64748b; }
         
         .vertical-holiday { writing-mode: vertical-rl; text-orientation: upright; font-size: 8px; line-height: 1.1; height: 45px; display: flex; align-items: center; justify-content: center; width: 100%; font-weight: 900; margin: 0 auto; transition: background 0.2s; }
@@ -127,7 +127,7 @@
         @media print {
             .no-print { display: none !important; }
             body { padding: 0; background: white; margin: 0; }
-            .modal-overlay { position: absolute; inset: 0; background: white; z-index: 99999; display: block; overflow: visible; }
+            .modal-overlay { position: absolute; inset: 0; background: white; z-index: 99999; display: block; overflow: visible; padding: 0; }
             .modal-content { max-width: none; width: 100%; box-shadow: none; border-radius: 0; border: none; overflow: visible; }
             .weekly-grid { display: flex !important; flex-wrap: wrap !important; gap: 6px !important; }
             .weekly-card { width: calc(33.33% - 6px) !important; border: 2px solid black !important; }
@@ -233,6 +233,23 @@
     <script>
         const PRESET_COLORS = ["#1e293b", "#ef4444", "#f59e0b", "#10b981", "#3b82f6", "#8b5cf6", "#ec4899", "#64748b"];
 
+        // 本機備援存取輔助（確保離線或雲端延遲時週期班表仍可正常存讀）
+        window.getLocalWeeklyKey = () => `weekly_schedules_${window.currentStore || '中清行館'}`;
+        window.loadLocalWeeklySchedules = () => {
+            try {
+                return JSON.parse(localStorage.getItem(window.getLocalWeeklyKey()) || '{}');
+            } catch (e) {
+                return {};
+            }
+        };
+        window.saveLocalWeeklySchedules = (map) => {
+            try {
+                localStorage.setItem(window.getLocalWeeklyKey(), JSON.stringify(map));
+            } catch (e) {
+                console.warn("Local storage save warning:", e);
+            }
+        };
+
         // 系統級自定義對話框控制器
         window.showDialog = (contentHTML, onReady) => {
             return new Promise(resolve => {
@@ -265,7 +282,7 @@
                 <div class="text-center pb-2">
                     ${icon}
                     <h3 class="text-base font-black text-slate-800 mb-6 whitespace-pre-line leading-relaxed">${message}</h3>
-                    <button id="diaBtn" class="w-full bg-slate-900 text-white font-bold py-3.5 rounded-xl hover:bg-slate-800 shadow-lg transition-transform active:scale-95">確定</button>
+                    <button type="button" id="diaBtn" class="w-full bg-slate-900 text-white font-bold py-3.5 rounded-xl hover:bg-slate-800 shadow-lg transition-transform active:scale-95">確定</button>
                 </div>
             `, (close) => {
                 const btn = document.getElementById('diaBtn');
@@ -280,8 +297,8 @@
                     <i data-lucide="help-circle" class="text-amber-500 w-12 h-12 mx-auto mb-4"></i>
                     <h3 class="text-base font-black text-slate-800 mb-6 whitespace-pre-line leading-relaxed">${message}</h3>
                     <div class="grid grid-cols-2 gap-3">
-                        <button id="diaBtnCancel" class="w-full bg-slate-100 text-slate-500 font-bold py-3.5 rounded-xl hover:bg-slate-200 transition-colors">取消</button>
-                        <button id="diaBtnOk" class="w-full bg-slate-900 text-white font-bold py-3.5 rounded-xl hover:bg-slate-800 shadow-lg transition-transform active:scale-95">確定</button>
+                        <button type="button" id="diaBtnCancel" class="w-full bg-slate-100 text-slate-500 font-bold py-3.5 rounded-xl hover:bg-slate-200 transition-colors">取消</button>
+                        <button type="button" id="diaBtnOk" class="w-full bg-slate-900 text-white font-bold py-3.5 rounded-xl hover:bg-slate-800 shadow-lg transition-transform active:scale-95">確定</button>
                     </div>
                 </div>
             `, (close) => {
@@ -298,8 +315,8 @@
                     <h3 class="text-base font-black text-slate-800 mb-4 whitespace-pre-line leading-relaxed">${message}</h3>
                     <input type="${type}" id="diaInput" value="${defaultVal}" class="w-full bg-slate-50 border-2 border-slate-200 rounded-xl px-4 py-3.5 mb-6 text-center font-bold outline-none focus:border-blue-500 focus:bg-white transition-all text-lg" autocomplete="off">
                     <div class="grid grid-cols-2 gap-3">
-                        <button id="diaBtnCancel" class="w-full bg-slate-100 text-slate-500 font-bold py-3.5 rounded-xl hover:bg-slate-200 transition-colors">取消</button>
-                        <button id="diaBtnOk" class="w-full bg-slate-900 text-white font-bold py-3.5 rounded-xl hover:bg-slate-800 shadow-lg transition-transform active:scale-95">確認</button>
+                        <button type="button" id="diaBtnCancel" class="w-full bg-slate-100 text-slate-500 font-bold py-3.5 rounded-xl hover:bg-slate-200 transition-colors">取消</button>
+                        <button type="button" id="diaBtnOk" class="w-full bg-slate-900 text-white font-bold py-3.5 rounded-xl hover:bg-slate-800 shadow-lg transition-transform active:scale-95">確認</button>
                     </div>
                 </div>
             `, (close) => {
@@ -357,6 +374,7 @@
         window.enterApp = async () => {
             document.getElementById('landingPage').style.display = 'none';
             document.getElementById('app').classList.remove('hidden');
+            window.savedWeeklySchedules = window.loadLocalWeeklySchedules();
             window.render(); await window.loadData();
         };
         
@@ -384,7 +402,7 @@
                 });
 
                 window._syncedYears.push(year);
-                if (updated && auth.currentUser) {
+                if (updated && window.auth?.currentUser) {
                     window.HOLIDAY_DB = tempDB;
                     await window.fbSetDoc(window.getRef('holiday_config', `current_${window.currentStore}`), { data: window.HOLIDAY_DB }, { merge: true });
                 }
@@ -392,7 +410,7 @@
         };
 
         window.loadData = async () => {
-            if (!auth.currentUser) return;
+            if (!window.auth?.currentUser) return;
             
             const mYear = window.currentYear;
             const mMonth = window.currentMonth;
@@ -460,27 +478,33 @@
             }, errorFn);
             window.unsubs.push(unsubPos);
 
-            const unsubWeekly = window.onSnapshot(window.fbCollection(db, 'artifacts', window.appId, 'public', 'data', 'weekly_schedules'), snap => {
-                const map = {};
-                snap.forEach(d => {
-                    const data = d.data();
-                    if (!data.store || data.store === window.currentStore) {
-                        map[data.fileName || d.id] = { docId: d.id, ...data };
-                    }
-                });
-                window.savedWeeklySchedules = map;
-            }, errorFn);
-            window.unsubs.push(unsubWeekly);
+            try {
+                const unsubWeekly = window.onSnapshot(window.fbCollection(window.db, 'artifacts', window.appId, 'public', 'data', 'weekly_schedules'), snap => {
+                    const merged = { ...window.loadLocalWeeklySchedules() };
+                    snap.forEach(d => {
+                        const data = d.data();
+                        if (!data.store || data.store === window.currentStore) {
+                            const key = data.fileName || d.id;
+                            merged[key] = { docId: d.id, ...data };
+                        }
+                    });
+                    window.savedWeeklySchedules = merged;
+                    window.saveLocalWeeklySchedules(merged);
+                }, errorFn);
+                window.unsubs.push(unsubWeekly);
+            } catch (e) {
+                console.warn("Weekly snapshot listener fallback to local:", e);
+            }
         };
 
         window.saveToFirebase = async () => {
-            if (!auth.currentUser || Object.keys(window.schedule).length === 0) return;
+            if (!window.auth?.currentUser || Object.keys(window.schedule).length === 0) return;
             await window.fbSetDoc(window.getRef('main_schedule', `current_${window.currentStore}`), { schedule: window.schedule });
             document.getElementById('syncTime').innerText = `${new Date().toLocaleTimeString()} SYNC`;
         };
 
         window.savePersonnel = async () => {
-            if (!auth.currentUser) return;
+            if (!window.auth?.currentUser) return;
             const mKey = `${window.currentYear}-${window.currentMonth + 1}`;
             await window.fbSetDoc(window.getRef('personnel_config', `${mKey}_${window.currentStore}`), { 
                 staffGroups: window.staffGroups, 
@@ -501,19 +525,19 @@
             const box = document.getElementById('modalBox');
             box.style.maxWidth = "400px";
             
-            let tagsHtml = window.customTags.map(t => `<button onclick="window.applyHolidayTag('${ds}', '${t.text}')" class="p-3 bg-slate-50 border rounded-xl font-bold text-xs hover:bg-slate-100 text-slate-700">${t.text}</button>`).join('');
+            let tagsHtml = window.customTags.map(t => `<button type="button" onclick="window.applyHolidayTag('${ds}', '${t.text}')" class="p-3 bg-slate-50 border rounded-xl font-bold text-xs hover:bg-slate-100 text-slate-700">${t.text}</button>`).join('');
             
             box.innerHTML = `
-                <div class="bg-slate-800 p-4 flex items-center justify-between text-white"><div class="font-black text-sm">點選標記貼上</div><button onclick="window.closeModal()"><i data-lucide="x"></i></button></div>
+                <div class="bg-slate-800 p-4 flex items-center justify-between text-white"><div class="font-black text-sm">點選標記貼上</div><button type="button" onclick="window.closeModal()"><i data-lucide="x"></i></button></div>
                 <div class="p-6 space-y-4">
                     <div class="grid grid-cols-3 gap-2">${tagsHtml || '<p class="col-span-3 text-center py-4 text-slate-300">無標記可選</p>'}</div>
                     <div class="flex gap-2">
                         <input type="text" id="manualHoliday" placeholder="或手動輸入" class="flex-1 bg-slate-50 border p-3 rounded-xl text-xs font-bold" value="${current.n}">
-                        <button onclick="window.applyHolidayTag('${ds}', document.getElementById('manualHoliday').value)" class="bg-slate-900 text-white px-4 rounded-xl font-bold text-xs">貼上</button>
+                        <button type="button" onclick="window.applyHolidayTag('${ds}', document.getElementById('manualHoliday').value)" class="bg-slate-900 text-white px-4 rounded-xl font-bold text-xs">貼上</button>
                     </div>
                     <div class="flex gap-2 pt-2 border-t">
-                        <button onclick="window.toggleHolidayRed('${ds}')" class="flex-1 py-3 border border-rose-200 text-rose-500 rounded-xl font-bold text-xs">切換紅字標記</button>
-                        <button onclick="window.applyHolidayTag('${ds}', '')" class="flex-1 py-3 bg-slate-100 text-slate-500 rounded-xl font-bold text-xs">清除標記</button>
+                        <button type="button" onclick="window.toggleHolidayRed('${ds}')" class="flex-1 py-3 border border-rose-200 text-rose-500 rounded-xl font-bold text-xs">切換紅字標記</button>
+                        <button type="button" onclick="window.applyHolidayTag('${ds}', '')" class="flex-1 py-3 bg-slate-100 text-slate-500 rounded-xl font-bold text-xs">清除標記</button>
                     </div>
                 </div>`;
             document.getElementById('modalOverlay').classList.remove('hidden');
@@ -586,9 +610,9 @@
                     <div class="flex justify-between items-center bg-slate-50 p-1 rounded border border-slate-200 w-[95%]">
                         <span>應有</span>
                         <div class="flex items-center gap-0.5">
-                            ${window.isAdmin ? `<button onclick="window.adjReq(-1)" class="stepper-btn no-print"><i data-lucide="minus" class="w-2 h-2"></i></button>` : ''}
+                            ${window.isAdmin ? `<button type="button" onclick="window.adjReq(-1)" class="stepper-btn no-print"><i data-lucide="minus" class="w-2 h-2"></i></button>` : ''}
                             <span class="w-3 text-center font-black text-blue-600">${window.requiredStaff}</span>
-                            ${window.isAdmin ? `<button onclick="window.adjReq(1)" class="stepper-btn no-print"><i data-lucide="plus" class="w-2 h-2"></i></button>` : ''}
+                            ${window.isAdmin ? `<button type="button" onclick="window.adjReq(1)" class="stepper-btn no-print"><i data-lucide="plus" class="w-2 h-2"></i></button>` : ''}
                         </div>
                     </div>
                     <div class="flex justify-between w-[90%] px-1"><span>現有</span><span>${totalStaff}</span></div>
@@ -631,17 +655,17 @@
                                 ${window.isAdmin ? `
                                 <div class="staff-action-btn absolute right-0 flex items-center gap-0.5 no-print pr-1">
                                     <div class="flex flex-col gap-0.5">
-                                        <button onclick="window.moveStaff(${gi}, ${mi}, -1)" title="上移" class="p-0.5 text-slate-400 bg-white/80 rounded hover:text-blue-500"><i data-lucide="chevron-up" class="w-2.5 h-2.5"></i></button>
-                                        <button onclick="window.moveStaff(${gi}, ${mi}, 1)" title="下移" class="p-0.5 text-slate-400 bg-white/80 rounded hover:text-blue-500"><i data-lucide="chevron-down" class="w-2.5 h-2.5"></i></button>
+                                        <button type="button" onclick="window.moveStaff(${gi}, ${mi}, -1)" title="上移" class="p-0.5 text-slate-400 bg-white/80 rounded hover:text-blue-500"><i data-lucide="chevron-up" class="w-2.5 h-2.5"></i></button>
+                                        <button type="button" onclick="window.moveStaff(${gi}, ${mi}, 1)" title="下移" class="p-0.5 text-slate-400 bg-white/80 rounded hover:text-blue-500"><i data-lucide="chevron-down" class="w-2.5 h-2.5"></i></button>
                                     </div>
-                                    <button onclick="window.renameStaff(${gi}, ${mi})" title="重新命名" class="p-0.5 text-blue-400 bg-white/80 rounded shadow-sm"><i data-lucide="edit-2" class="w-2.5 h-2.5"></i></button>
-                                    <button onclick="window.removeStaff(${gi}, ${mi})" title="隱藏人員" class="p-0.5 text-rose-400 bg-white/80 rounded shadow-sm"><i data-lucide="eye-off" class="w-2.5 h-2.5"></i></button>
+                                    <button type="button" onclick="window.renameStaff(${gi}, ${mi})" title="重新命名" class="p-0.5 text-blue-400 bg-white/80 rounded shadow-sm"><i data-lucide="edit-2" class="w-2.5 h-2.5"></i></button>
+                                    <button type="button" onclick="window.removeStaff(${gi}, ${mi})" title="隱藏人員" class="p-0.5 text-rose-400 bg-white/80 rounded shadow-sm"><i data-lucide="eye-off" class="w-2.5 h-2.5"></i></button>
                                 </div>` : ''}
                             </div>
                         </td>`;
                     
                     if(mi === 0) row += `<td rowspan="${visibleMembers.length}" class="frame-a-shift text-[10px] text-slate-400 font-black">
-                        ${gType}${window.isAdmin ? `<button onclick="window.addStaff(${gi})" class="block w-full text-blue-400 mt-1 no-print"><i data-lucide="plus-circle" class="w-4 h-4 mx-auto"></i></button>` : ''}
+                        ${gType}${window.isAdmin ? `<button type="button" onclick="window.addStaff(${gi})" class="block w-full text-blue-400 mt-1 no-print"><i data-lucide="plus-circle" class="w-4 h-4 mx-auto"></i></button>` : ''}
                     </td>`;
                     
                     for(let d=1; d<=days; d++) {
@@ -664,7 +688,7 @@
                 });
 
                 if(window.isAdmin && visibleMembers.length === 0) {
-                     bHtml += `<tr class="group-row-${gType}"><td class="frame-b-name text-slate-300 italic px-2 text-[8px]">空分組</td><td class="frame-a-shift text-center"><button onclick="window.addStaff(${gi})" class="text-blue-400"><i data-lucide="plus-circle" class="w-4 h-4 mx-auto"></i></button></td><td colspan="${days + 1}"></td></tr>`;
+                     bHtml += `<tr class="group-row-${gType}"><td class="frame-b-name text-slate-300 italic px-2 text-[8px]">空分組</td><td class="frame-a-shift text-center"><button type="button" onclick="window.addStaff(${gi})" class="text-blue-400"><i data-lucide="plus-circle" class="w-4 h-4 mx-auto"></i></button></td><td colspan="${days + 1}"></td></tr>`;
                 }
             });
             document.getElementById('tableBody').innerHTML = bHtml;
@@ -802,16 +826,16 @@
         window.renderAdminTools = () => {
             const box = document.getElementById('modalBox'); box.style.maxWidth = "450px";
             box.innerHTML = `
-                <div class="bg-slate-900 p-4 flex items-center justify-between text-white"><div class="text-xs font-black uppercase">Admin Console</div><button onclick="window.closeModal()"><i data-lucide="x" class="w-5 h-5"></i></button></div>
+                <div class="bg-slate-900 p-4 flex items-center justify-between text-white"><div class="text-xs font-black uppercase">Admin Console</div><button type="button" onclick="window.closeModal()"><i data-lucide="x" class="w-5 h-5"></i></button></div>
                 <div class="p-6 bg-white flex flex-col gap-1">
-                    <button class="admin-btn" onclick="window.promptCopyPrevMonth()"><i data-lucide="copy" class="text-purple-500"></i> 複製上月人員名單</button>
-                    <button class="admin-btn" onclick="window.openTagManager()"><i data-lucide="tags" class="text-blue-500"></i> 標記工具管理</button>
-                    <button class="admin-btn" onclick="window.openPosMappingManager()"><i data-lucide="briefcase" class="text-emerald-500"></i> 崗位預設值配對設定</button>
-                    <button class="admin-btn" onclick="window.openHiddenManager()"><i data-lucide="eye" class="text-amber-500"></i> 隱藏人員管理 (復原)</button>
-                    <button class="admin-btn" onclick="window.openPrintPreview()"><i data-lucide="printer" class="text-slate-500"></i> 輸出全月排班表</button>
-                    <button class="admin-btn" onclick="window.openWeeklyPrintSelector()"><i data-lucide="calendar-days" class="text-indigo-500"></i> 輸出週期班表</button>
+                    <button type="button" class="admin-btn" onclick="window.promptCopyPrevMonth()"><i data-lucide="copy" class="text-purple-500"></i> 複製上月人員名單</button>
+                    <button type="button" class="admin-btn" onclick="window.openTagManager()"><i data-lucide="tags" class="text-blue-500"></i> 標記工具管理</button>
+                    <button type="button" class="admin-btn" onclick="window.openPosMappingManager()"><i data-lucide="briefcase" class="text-emerald-500"></i> 崗位預設值配對設定</button>
+                    <button type="button" class="admin-btn" onclick="window.openHiddenManager()"><i data-lucide="eye" class="text-amber-500"></i> 隱藏人員管理 (復原)</button>
+                    <button type="button" class="admin-btn" onclick="window.openPrintPreview()"><i data-lucide="printer" class="text-slate-500"></i> 輸出全月排班表</button>
+                    <button type="button" class="admin-btn" onclick="window.openWeeklyPrintSelector()"><i data-lucide="calendar-days" class="text-indigo-500"></i> 輸出週期班表</button>
                     <div class="pt-4 border-t mt-2">
-                        <button onclick="window.logout()" class="text-rose-500 font-black text-xs uppercase w-full py-4 bg-rose-50 rounded-xl hover:bg-rose-100 transition">Logout Admin Mode</button>
+                        <button type="button" onclick="window.logout()" class="text-rose-500 font-black text-xs uppercase w-full py-4 bg-rose-50 rounded-xl hover:bg-rose-100 transition">Logout Admin Mode</button>
                     </div>
                 </div>`;
             document.getElementById('modalOverlay').classList.remove('hidden'); lucide.createIcons();
@@ -826,12 +850,12 @@
                     listHtml += `
                         <div class="flex items-center justify-between p-3 bg-slate-50 border rounded-xl mb-2">
                             <div class="flex flex-col"><span class="text-[10px] text-slate-400 font-black">${g.group}</span><span class="font-bold">${m}</span></div>
-                            <button onclick="window.restoreStaff(${gi}, ${hi})" class="bg-blue-600 text-white px-4 py-1.5 rounded-lg font-black text-[10px] flex items-center gap-1"><i data-lucide="eye" class="w-3 h-3"></i> 復原</button>
+                            <button type="button" onclick="window.restoreStaff(${gi}, ${hi})" class="bg-blue-600 text-white px-4 py-1.5 rounded-lg font-black text-[10px] flex items-center gap-1"><i data-lucide="eye" class="w-3 h-3"></i> 復原</button>
                         </div>`;
                 });
             });
             box.innerHTML = `
-                <div class="bg-slate-800 p-4 flex items-center justify-between text-white"><div class="font-black text-sm uppercase">隱藏人員管理</div><button onclick="window.renderAdminTools()"><i data-lucide="arrow-left"></i></button></div>
+                <div class="bg-slate-800 p-4 flex items-center justify-between text-white"><div class="font-black text-sm uppercase">隱藏人員管理</div><button type="button" onclick="window.renderAdminTools()"><i data-lucide="arrow-left"></i></button></div>
                 <div class="p-6 max-h-[60vh] overflow-y-auto">
                     ${listHtml || '<p class="text-center py-8 text-slate-300 italic font-bold">目前沒有隱藏中的人員</p>'}
                 </div>`;
@@ -839,7 +863,7 @@
         };
 
         window.restoreStaff = async (gi, hi) => {
-            const name = window.staffGroups[gi].hiddenMembers.splice(hi, 1)[0];
+            window.staffGroups[gi].hiddenMembers.splice(hi, 1);
             await window.savePersonnel(); 
             window.openHiddenManager();
             window.render();
@@ -850,15 +874,15 @@
             const tagsHtml = window.customTags.map((t, i) => `
                 <div class="flex items-center justify-between p-2.5 bg-slate-50 rounded-xl border text-[10px]">
                     <div class="flex items-center gap-2"><div class="w-4 h-4 rounded" style="background-color: ${t.color}"></div><span class="font-bold text-slate-700">${t.text}</span></div>
-                    <button onclick="window.deleteTag(${i})" class="text-rose-400 hover:text-rose-600"><i data-lucide="trash-2" class="w-4 h-4"></i></button>
+                    <button type="button" onclick="window.deleteTag(${i})" class="text-rose-400 hover:text-rose-600"><i data-lucide="trash-2" class="w-4 h-4"></i></button>
                 </div>`).join('');
             const colorsHtml = PRESET_COLORS.map(c => `<div onclick="window.selectTagColor('${c}', this)" class="w-6 h-6 rounded-full cursor-pointer border-2 border-transparent hover:scale-110 transition ${c === window.currentSelectedColor ? '!border-slate-900 scale-110' : ''}" style="background-color: ${c}"></div>`).join('');
             box.innerHTML = `
-                <div class="bg-slate-800 p-4 flex items-center justify-between text-white"><div class="font-black text-sm">標記管理</div><button onclick="window.renderAdminTools()"><i data-lucide="arrow-left"></i></button></div>
+                <div class="bg-slate-800 p-4 flex items-center justify-between text-white"><div class="font-black text-sm">標記管理</div><button type="button" onclick="window.renderAdminTools()"><i data-lucide="arrow-left"></i></button></div>
                 <div class="p-6 bg-white space-y-4">
                     <div class="grid grid-cols-2 gap-2 max-h-48 overflow-y-auto">${tagsHtml || '<p class="col-span-2 text-center py-4 text-slate-300 italic">無自定義標記</p>'}</div>
                     <div class="border-t pt-4">
-                        <div class="flex gap-2 mb-4"><input type="text" id="newTagText" maxlength="4" placeholder="標記名稱 (如: 病假)" class="flex-1 bg-slate-50 border p-3 rounded-xl font-bold text-xs"><button onclick="window.addTag()" class="bg-slate-900 text-white px-6 rounded-xl font-black text-xs">新增</button></div>
+                        <div class="flex gap-2 mb-4"><input type="text" id="newTagText" maxlength="4" placeholder="標記名稱 (如: 病假)" class="flex-1 bg-slate-50 border p-3 rounded-xl font-bold text-xs"><button type="button" onclick="window.addTag()" class="bg-slate-900 text-white px-6 rounded-xl font-black text-xs">新增</button></div>
                         <div class="flex justify-between items-center bg-slate-50 p-3 rounded-2xl">${colorsHtml}</div>
                     </div>
                 </div>`;
@@ -867,12 +891,12 @@
 
         window.addTag = async () => {
             const t = document.getElementById('newTagText').value.trim(); 
-            if (!t || !auth.currentUser) return; 
+            if (!t || !window.auth?.currentUser) return; 
             window.customTags.push({ text: t, color: window.currentSelectedColor });
             await window.fbSetDoc(window.getRef('custom_tags', 'current'), { tags: window.customTags }); window.openTagManager();
         };
         window.deleteTag = async (idx) => {
-            if (!auth.currentUser) return; window.customTags.splice(idx, 1);
+            if (!window.auth?.currentUser) return; window.customTags.splice(idx, 1);
             await window.fbSetDoc(window.getRef('custom_tags', 'current'), { tags: window.customTags }); window.openTagManager();
         };
         window.selectTagColor = (c, el) => { window.currentSelectedColor = c; window.openTagManager(); };
@@ -886,11 +910,11 @@
                     <td class="py-2 px-3 font-bold text-slate-700">${person}</td>
                     <td class="py-2 px-3 font-bold text-slate-900">${pos}</td>
                     <td class="py-2 px-3 text-right">
-                        <button onclick="window.deletePosMapping('${person}')" class="text-rose-400"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>
+                        <button type="button" onclick="window.deletePosMapping('${person}')" class="text-rose-400"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>
                     </td>
                 </tr>`).join('');
             box.innerHTML = `
-                <div class="bg-slate-800 p-4 flex items-center justify-between text-white"><div class="font-black text-sm uppercase">崗位預設值配對</div><button onclick="window.renderAdminTools()"><i data-lucide="arrow-left"></i></button></div>
+                <div class="bg-slate-800 p-4 flex items-center justify-between text-white"><div class="font-black text-sm uppercase">崗位預設值配對</div><button type="button" onclick="window.renderAdminTools()"><i data-lucide="arrow-left"></i></button></div>
                 <div class="p-6 space-y-4">
                     <div class="max-h-60 overflow-y-auto border rounded-xl">
                         <table class="w-full text-left">
@@ -902,7 +926,7 @@
                         <select id="newPosStaff" class="w-full bg-slate-50 border p-3 rounded-xl mb-2 font-bold">${staffOptions}</select>
                         <div class="flex gap-2">
                             <input type="text" id="newPosName" placeholder="崗位名稱" class="flex-1 bg-slate-50 border p-3 rounded-xl font-bold">
-                            <button onclick="window.addPosMapping()" class="bg-emerald-600 text-white px-6 rounded-xl font-black">新增</button>
+                            <button type="button" onclick="window.addPosMapping()" class="bg-emerald-600 text-white px-6 rounded-xl font-black">新增</button>
                         </div>
                     </div>
                 </div>`;
@@ -948,11 +972,12 @@
             const fn = window.getWeeklyFileName(startEl.value, endEl.value);
             const hasSaved = !!window.savedWeeklySchedules[fn];
             badgeEl.innerHTML = fn
-                ? `<span class="font-mono font-black text-blue-600 text-sm">${fn}</span> ${hasSaved ? '<span class="ml-2 px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700 text-[9px] font-black">已有雲端存檔</span>' : '<span class="ml-2 px-2 py-0.5 rounded-full bg-slate-200 text-slate-600 text-[9px] font-bold">新建檔案</span>'}`
+                ? `<span class="font-mono font-black text-blue-600 text-sm">${fn}</span> ${hasSaved ? '<span class="ml-2 px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700 text-[9px] font-black">已有存檔</span>' : '<span class="ml-2 px-2 py-0.5 rounded-full bg-slate-200 text-slate-600 text-[9px] font-bold">新建檔案</span>'}`
                 : '<span class="text-slate-400">請選擇日期</span>';
         };
 
         window.openWeeklyPrintSelector = () => {
+            window.savedWeeklySchedules = { ...window.loadLocalWeeklySchedules(), ...(window.savedWeeklySchedules || {}) };
             const box = document.getElementById('modalBox'); box.style.maxWidth = "460px";
             const firstDate = new Date(window.currentYear, window.currentMonth, 1);
             const defaultEndDate = new Date(window.currentYear, window.currentMonth, 6);
@@ -968,8 +993,8 @@
                             <div class="text-[9px] text-slate-400 font-bold">${item.startStr} ~ ${item.endStr}</div>
                         </div>
                         <div class="flex items-center gap-1.5">
-                            <button onclick="window.loadSavedWeeklyPrint('${item.fileName}')" class="bg-blue-600 text-white px-3 py-1.5 rounded-lg font-black text-[10px] hover:bg-blue-500">開啟</button>
-                            <button onclick="window.deleteSavedWeeklyPrint('${item.fileName}')" class="bg-rose-50 text-rose-500 p-1.5 rounded-lg hover:bg-rose-100" title="刪除存檔"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>
+                            <button type="button" onclick="window.loadSavedWeeklyPrint('${item.fileName}')" class="bg-blue-600 text-white px-3 py-1.5 rounded-lg font-black text-[10px] hover:bg-blue-500">開啟</button>
+                            <button type="button" onclick="window.deleteSavedWeeklyPrint('${item.fileName}')" class="bg-rose-50 text-rose-500 p-1.5 rounded-lg hover:bg-rose-100" title="刪除存檔"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>
                         </div>
                     </div>`).join('')
                 : '<p class="text-center py-4 text-slate-300 font-bold text-[10px]">尚無已存檔的週期班表</p>';
@@ -977,10 +1002,10 @@
             box.innerHTML = `
                 <div class="bg-slate-800 p-4 flex items-center justify-between text-white">
                     <div class="flex items-center gap-2">
-                        <button onclick="window.renderAdminTools()" class="p-1 hover:bg-slate-700 rounded"><i data-lucide="arrow-left" class="w-4 h-4"></i></button>
+                        <button type="button" onclick="window.renderAdminTools()" class="p-1 hover:bg-slate-700 rounded"><i data-lucide="arrow-left" class="w-4 h-4"></i></button>
                         <div class="font-black text-sm uppercase">週期班表輸出</div>
                     </div>
-                    <button onclick="window.closeModal()" class="p-1 hover:bg-slate-700 rounded"><i data-lucide="x" class="w-4 h-4"></i></button>
+                    <button type="button" onclick="window.closeModal()" class="p-1 hover:bg-slate-700 rounded"><i data-lucide="x" class="w-4 h-4"></i></button>
                 </div>
                 <div class="p-6 space-y-5 max-h-[82vh] overflow-y-auto">
                     <div class="grid grid-cols-2 gap-3">
@@ -997,7 +1022,7 @@
                         <span class="text-[10px] font-black text-slate-500">自動編排檔名：</span>
                         <div id="weeklyFileNamePreview"></div>
                     </div>
-                    <button onclick="window.generateWeeklyPrint()" class="w-full bg-blue-600 hover:bg-blue-500 text-white py-4 rounded-2xl font-black shadow-xl flex items-center justify-center gap-2 transition"><i data-lucide="printer" class="w-4 h-4"></i> 生成並列印</button>
+                    <button type="button" onclick="window.generateWeeklyPrint()" class="w-full bg-blue-600 hover:bg-blue-500 text-white py-4 rounded-2xl font-black shadow-xl flex items-center justify-center gap-2 transition"><i data-lucide="printer" class="w-4 h-4"></i> 生成並列印</button>
                     
                     <div class="border-t pt-4">
                         <div class="text-[10px] font-black text-slate-400 uppercase mb-2 flex items-center justify-between">
@@ -1022,18 +1047,26 @@
 
         window.deleteSavedWeeklyPrint = async (fileName) => {
             const ok = await window.customConfirm(`確定刪除週期班表存檔「${fileName}」嗎？`);
-            if (!ok || !auth.currentUser) return;
+            if (!ok) return;
             const docId = window.savedWeeklySchedules[fileName]?.docId || `${fileName}_${window.currentStore}`;
-            await window.fbDeleteDoc(window.getRef('weekly_schedules', docId));
             delete window.savedWeeklySchedules[fileName];
+            window.saveLocalWeeklySchedules(window.savedWeeklySchedules);
+            try {
+                if (window.auth?.currentUser) {
+                    await window.fbDeleteDoc(window.getRef('weekly_schedules', docId));
+                }
+            } catch (e) {
+                console.warn("Firestore delete warning:", e);
+            }
             window.openWeeklyPrintSelector();
         };
 
+        // 週期班表存檔核心（同步寫入本機與雲端，並附帶逾時保護避免網路卡住）
         window.saveWeeklyScheduleData = async (silent = true) => {
-            if (!auth.currentUser || !window.currentWeeklyPrintMeta) return false;
+            if (!window.currentWeeklyPrintMeta) return { ok: false, cloudSynced: false };
             const { fileName, startStr, endStr } = window.currentWeeklyPrintMeta;
             const cardEls = document.querySelectorAll('#modalBox .weekly-card');
-            if (!cardEls || cardEls.length === 0) return false;
+            if (!cardEls || cardEls.length === 0) return { ok: false, cloudSynced: false };
 
             const cards = Array.from(cardEls).map(card => {
                 const ds = card.dataset.ds || "";
@@ -1054,6 +1087,7 @@
                 };
             });
 
+            const docId = `${fileName}_${window.currentStore}`;
             const payload = {
                 fileName,
                 startStr,
@@ -1063,36 +1097,85 @@
                 cards
             };
 
-            const docId = `${fileName}_${window.currentStore}`;
-            await window.fbSetDoc(window.getRef('weekly_schedules', docId), payload);
+            // 1. 優先寫入本機快取（保證零延遲且離線可用）
             window.savedWeeklySchedules[fileName] = { docId, ...payload };
+            window.saveLocalWeeklySchedules(window.savedWeeklySchedules);
+
+            // 2. 同步寫入 Firebase（加上 3.5 秒逾時保護，防止網路或權限問題卡死按鈕）
+            let cloudSynced = false;
+            try {
+                if (window.auth?.currentUser && window.fbSetDoc) {
+                    const writePromise = window.fbSetDoc(window.getRef('weekly_schedules', docId), payload);
+                    const timeoutPromise = new Promise((_, reject) => setTimeout(() => reject(new Error("Cloud sync timeout")), 3500));
+                    await Promise.race([writePromise, timeoutPromise]);
+                    cloudSynced = true;
+                }
+            } catch (err) {
+                console.warn("Firebase weekly schedule sync fallback to local:", err);
+            }
 
             const nowStr = new Date().toLocaleTimeString();
             const statusEl = document.getElementById('weeklySaveStatus');
             if (statusEl) {
-                statusEl.innerText = `${silent ? '已自動存檔' : '已手動存檔'} ${nowStr}`;
+                const modeLabel = silent ? '已自動存檔' : '已手動存檔';
+                const targetLabel = cloudSynced ? '雲端+本機' : '本機已保存';
+                statusEl.innerText = `${modeLabel} (${targetLabel}) ${nowStr}`;
                 statusEl.className = "text-[10px] font-bold text-emerald-400 font-mono";
             }
             const syncEl = document.getElementById('syncTime');
             if (syncEl) syncEl.innerText = `${nowStr} SAVED`;
-            return true;
+
+            return { ok: true, cloudSynced };
         };
 
         window.manualSaveWeeklyPrint = async () => {
-            const ok = await window.saveWeeklyScheduleData(false);
-            if (ok && window.currentWeeklyPrintMeta) {
-                await window.customAlert(`週期班表「${window.currentWeeklyPrintMeta.fileName}」已成功存檔！`, "success");
+            const btn = document.getElementById('btnManualSaveWeekly');
+            if (btn) {
+                btn.disabled = true;
+                btn.classList.add('opacity-70');
+            }
+            try {
+                const res = await window.saveWeeklyScheduleData(false);
+                if (res.ok && window.currentWeeklyPrintMeta) {
+                    const syncHint = res.cloudSynced ? "（已同步至雲端與本機）" : "（已安全儲存至本機）";
+                    await window.customAlert(`週期班表「${window.currentWeeklyPrintMeta.fileName}」已成功存檔！\n${syncHint}`, "success");
+                } else {
+                    await window.customAlert("找不到可儲存的週期班表內容。", "error");
+                }
+            } catch (e) {
+                console.error("Manual save failed:", e);
+                await window.customAlert("存檔過程發生異常，請稍後再試。", "error");
+            } finally {
+                if (btn) {
+                    btn.disabled = false;
+                    btn.classList.remove('opacity-70');
+                }
             }
         };
 
         window.closeWeeklyPrintWithSave = async () => {
-            await window.saveWeeklyScheduleData(true);
-            window.closeModal();
+            const btn = document.getElementById('btnCloseWeekly');
+            if (btn) {
+                btn.disabled = true;
+                btn.innerHTML = `<span class="text-xs font-black">存檔中...</span>`;
+            }
+            try {
+                await window.saveWeeklyScheduleData(true);
+            } catch (e) {
+                console.error("Auto save on close failed:", e);
+            } finally {
+                window.closeModal();
+            }
         };
 
         window.backToWeeklySelectorWithSave = async () => {
-            await window.saveWeeklyScheduleData(true);
-            window.openWeeklyPrintSelector();
+            try {
+                await window.saveWeeklyScheduleData(true);
+            } catch (e) {
+                console.error("Auto save on back failed:", e);
+            } finally {
+                window.openWeeklyPrintSelector();
+            }
         };
 
         window.refreshWeeklyFromMain = async () => {
@@ -1119,7 +1202,7 @@
             let initialStatusClass = "text-[10px] font-bold text-slate-400 font-mono";
 
             if (savedRecord && Array.isArray(savedRecord.cards) && savedRecord.cards.length > 0) {
-                initialStatusText = `已載入雲端存檔 (${fileName})`;
+                initialStatusText = `已載入存檔 (${fileName})`;
                 initialStatusClass = "text-[10px] font-bold text-emerald-400 font-mono";
                 savedRecord.cards.forEach(c => {
                     let rowHtml = "";
@@ -1225,23 +1308,23 @@
 
             const box = document.getElementById('modalBox'); box.style.maxWidth = "1400px"; box.style.width = "99%";
             box.innerHTML = `
-                <div class="bg-slate-900 p-4 flex flex-wrap items-center justify-between gap-3 text-white no-print">
+                <div class="bg-slate-900 p-4 flex flex-wrap items-center justify-between gap-3 text-white no-print relative z-10">
                     <div class="flex items-center gap-3">
-                        <button onclick="window.backToWeeklySelectorWithSave()" title="自動存檔並返回" class="p-2 hover:bg-slate-800 rounded-lg transition"><i data-lucide="arrow-left" class="w-4 h-4"></i></button>
+                        <button type="button" onclick="window.backToWeeklySelectorWithSave()" title="自動存檔並返回" class="p-2 hover:bg-slate-800 rounded-lg transition cursor-pointer"><i data-lucide="arrow-left" class="w-4 h-4"></i></button>
                         <div class="flex items-center gap-2 bg-slate-800 px-3 py-1.5 rounded-lg border border-slate-700">
                             <span class="text-[10px] text-slate-400 font-bold">檔名：</span>
                             <span class="font-mono font-black text-sm text-amber-300 tracking-wider">${fileName}</span>
                         </div>
                         <span id="weeklySaveStatus" class="${initialStatusClass}">${initialStatusText}</span>
                     </div>
-                    <div class="flex items-center gap-2">
-                        <button onclick="window.refreshWeeklyFromMain()" class="bg-slate-700 hover:bg-slate-600 px-4 py-2 rounded-lg text-xs flex items-center gap-1.5 font-bold transition"><i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i> 重新抓取排班</button>
-                        <button onclick="window.manualSaveWeeklyPrint()" class="bg-emerald-600 hover:bg-emerald-500 px-5 py-2 rounded-lg text-xs flex items-center gap-2 font-black shadow-xl transition"><i data-lucide="save" class="w-4 h-4"></i> 手動存檔</button>
-                        <button onclick="window.print()" class="bg-blue-600 hover:bg-blue-500 px-5 py-2 rounded-lg text-xs flex items-center gap-2 font-black shadow-xl transition"><i data-lucide="printer" class="w-4 h-4"></i> 列印週期班表</button>
-                        <button onclick="window.closeWeeklyPrintWithSave()" class="bg-rose-600 hover:bg-rose-500 px-5 py-2 rounded-lg text-xs flex items-center gap-2 font-black shadow-xl transition"><i data-lucide="x" class="w-4 h-4"></i> 關閉</button>
+                    <div class="flex flex-wrap items-center gap-2">
+                        <button type="button" onclick="window.refreshWeeklyFromMain()" class="bg-slate-700 hover:bg-slate-600 px-4 py-2 rounded-lg text-xs flex items-center gap-1.5 font-bold transition cursor-pointer"><i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i> 重新抓取排班</button>
+                        <button type="button" id="btnManualSaveWeekly" onclick="window.manualSaveWeeklyPrint()" class="bg-emerald-600 hover:bg-emerald-500 px-5 py-2 rounded-lg text-xs flex items-center gap-2 font-black shadow-xl transition cursor-pointer"><i data-lucide="save" class="w-4 h-4"></i> 手動存檔</button>
+                        <button type="button" onclick="window.print()" class="bg-blue-600 hover:bg-blue-500 px-5 py-2 rounded-lg text-xs flex items-center gap-2 font-black shadow-xl transition cursor-pointer"><i data-lucide="printer" class="w-4 h-4"></i> 列印週期班表</button>
+                        <button type="button" id="btnCloseWeekly" onclick="window.closeWeeklyPrintWithSave()" class="bg-rose-600 hover:bg-rose-500 px-5 py-2 rounded-lg text-xs flex items-center gap-2 font-black shadow-xl transition cursor-pointer"><i data-lucide="x" class="w-4 h-4"></i> 關閉</button>
                     </div>
                 </div>
-                <div class="max-h-[85vh] overflow-auto bg-slate-100 p-4">
+                <div class="max-h-[82vh] overflow-auto bg-slate-100 p-4">
                     <div class="weekly-grid flex flex-wrap gap-[6px] justify-center">${cardsHtml}</div>
                 </div>`;
             lucide.createIcons();
@@ -1285,7 +1368,7 @@
             });
             tableHtml += `</tbody></table></div>`;
             const box = document.getElementById('modalBox'); box.style.maxWidth = "1400px"; box.style.width = "98%";
-            box.innerHTML = `<div class="bg-slate-900 p-4 flex items-center justify-between text-white no-print"><button onclick="window.renderAdminTools()"><i data-lucide="arrow-left"></i></button><div class="flex items-center gap-2"><button onclick="window.print()" class="bg-blue-600 px-6 py-2 rounded-lg text-xs flex items-center gap-2"><i data-lucide="printer"></i> 列印全月班表</button><button onclick="window.closeModal()" class="bg-slate-700 px-4 py-2 rounded-lg text-xs flex items-center gap-1"><i data-lucide="x" class="w-4 h-4"></i> 關閉</button></div></div><div class="max-h-[80vh] overflow-auto bg-slate-100 p-4">${tableHtml}</div>`;
+            box.innerHTML = `<div class="bg-slate-900 p-4 flex items-center justify-between text-white no-print"><button type="button" onclick="window.renderAdminTools()"><i data-lucide="arrow-left"></i></button><div class="flex items-center gap-2"><button type="button" onclick="window.print()" class="bg-blue-600 px-6 py-2 rounded-lg text-xs flex items-center gap-2"><i data-lucide="printer"></i> 列印全月班表</button><button type="button" onclick="window.closeModal()" class="bg-slate-700 px-4 py-2 rounded-lg text-xs flex items-center gap-1"><i data-lucide="x" class="w-4 h-4"></i> 關閉</button></div></div><div class="max-h-[80vh] overflow-auto bg-slate-100 p-4">${tableHtml}</div>`;
             document.getElementById('modalOverlay').classList.remove('hidden');
             lucide.createIcons();
         };
@@ -1304,10 +1387,10 @@
 
         window.renderToolbar = () => {
             const core = [{ id: "CLEAR", label: "清", bg: "bg-slate-100 text-slate-400" }, { id: "休", label: "休", bg: "cell-off" }, { id: "排休", label: "排休", bg: "cell-off" }, { id: "特", label: "特", bg: "bg-slate-500 text-white" }, { id: "補", label: "補", bg: "bg-slate-500 text-white" }];
-            let html = core.map(t => `<button onclick="window.selectedTool='${t.id}'; window.renderToolbar();" class="px-2.5 py-1.5 rounded-lg text-[9px] font-black transition-all flex-shrink-0 ${t.bg} ${window.selectedTool === t.id ? 'ring-2 ring-slate-900 ring-offset-1 scale-105' : 'opacity-60'}">${t.label}</button>`).join('');
+            let html = core.map(t => `<button type="button" onclick="window.selectedTool='${t.id}'; window.renderToolbar();" class="px-2.5 py-1.5 rounded-lg text-[9px] font-black transition-all flex-shrink-0 ${t.bg} ${window.selectedTool === t.id ? 'ring-2 ring-slate-900 ring-offset-1 scale-105' : 'opacity-60'}">${t.label}</button>`).join('');
             if(window.isAdmin) {
                 window.customTags.forEach(t => {
-                    html += `<button onclick="window.selectedTool='${t.text}'; window.renderToolbar();" class="px-2.5 py-1.5 rounded-lg text-[9px] font-black text-white transition-all flex-shrink-0 ${window.selectedTool === t.text ? 'ring-2 ring-slate-900 ring-offset-1 scale-105' : 'opacity-60'}" style="background-color: ${t.color}">${t.text}</button>`;
+                    html += `<button type="button" onclick="window.selectedTool='${t.text}'; window.renderToolbar();" class="px-2.5 py-1.5 rounded-lg text-[9px] font-black text-white transition-all flex-shrink-0 ${window.selectedTool === t.text ? 'ring-2 ring-slate-900 ring-offset-1 scale-105' : 'opacity-60'}" style="background-color: ${t.color}">${t.text}</button>`;
                 });
             }
             document.getElementById('toolbar').innerHTML = html;
@@ -1326,7 +1409,7 @@
         window.openLogin = () => {
             const box = document.getElementById('modalBox');
             box.style.maxWidth = "550px";
-            box.innerHTML = `<div class="p-8 text-center"><h3 class="text-xl font-black text-slate-800">管理者驗證</h3><input type="password" id="pwdIn" class="w-full mt-6 bg-slate-50 border border-slate-200 rounded-xl py-5 text-center text-4xl font-black outline-none" onkeydown="if(event.key==='Enter') window.verify()"><div class="grid grid-cols-2 gap-3 mt-8"><button onclick="window.closeModal()" class="py-4 font-bold text-slate-400 text-sm">取消</button><button onclick="window.verify()" class="bg-blue-600 text-white py-4 rounded-xl font-black text-sm transition-transform active:scale-95">確認</button></div></div>`;
+            box.innerHTML = `<div class="p-8 text-center"><h3 class="text-xl font-black text-slate-800">管理者驗證</h3><input type="password" id="pwdIn" class="w-full mt-6 bg-slate-50 border border-slate-200 rounded-xl py-5 text-center text-4xl font-black outline-none" onkeydown="if(event.key==='Enter') window.verify()"><div class="grid grid-cols-2 gap-3 mt-8"><button type="button" onclick="window.closeModal()" class="py-4 font-bold text-slate-400 text-sm">取消</button><button type="button" onclick="window.verify()" class="bg-blue-600 text-white py-4 rounded-xl font-black text-sm transition-transform active:scale-95">確認</button></div></div>`;
             document.getElementById('modalOverlay').classList.remove('hidden');
             setTimeout(() => document.getElementById('pwdIn').focus(), 100);
         };
@@ -1339,12 +1422,12 @@
             }
         };
 
-        window.handleLockClick = () => { if (!window.isAdmin) window.openLogin(); else { const key = `${window.currentYear}-${window.currentMonth + 1}`; window.lockedMonths[key] = !window.lockedMonths[key]; if (auth.currentUser) window.fbSetDoc(window.getRef('lock_state', 'current'), { data: window.lockedMonths }); } };
+        window.handleLockClick = () => { if (!window.isAdmin) window.openLogin(); else { const key = `${window.currentYear}-${window.currentMonth + 1}`; window.lockedMonths[key] = !window.lockedMonths[key]; if (window.auth?.currentUser) window.fbSetDoc(window.getRef('lock_state', 'current'), { data: window.lockedMonths }); } };
         window.logout = () => { window.isAdmin = false; window.closeModal(); window.render(); window.renderToolbar(); };
         window.closeModal = () => { document.getElementById('modalOverlay').classList.add('hidden'); };
         
         window.saveNotes = async (field) => { 
-            if (!auth.currentUser) return; 
+            if (!window.auth?.currentUser) return; 
             const ref = window.getRef('footer_notes', `current_${window.currentStore}`); 
             const elId = field === 'general' ? 'noteGeneral' : (field === 'staff' ? 'noteStaff' : 'noteAdmin');
             const val = document.getElementById(elId).innerText;
