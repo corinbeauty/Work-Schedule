@@ -353,6 +353,56 @@
             .foot { width: 100%; }
             .palette { border-radius: 20px 20px 0 0; box-shadow: 0 -8px 28px rgba(15,23,42,.16); }
         }
+
+        /* ===== 電腦版：一個畫面看完全部（列高由 fitScreen 依螢幕計算） ===== */
+        @media (min-width: 1024px) {
+            :root { --col-name: 76px; --col-shift: 40px; --col-off: 30px; }
+            #app { height: 100dvh; display: flex; flex-direction: column; gap: 8px; padding: 8px 12px; }
+            #app > header { flex: none; }
+            .bar { gap: 4px 10px; margin-bottom: 6px; flex-wrap: nowrap; }
+            .bar h1 { font-size: 22px; line-height: 32px; white-space: nowrap; }
+            .ctl { height: 32px; padding: 0 10px; font-size: 13px; gap: 6px; } .ctl.icon { width: 32px; }
+            .month { padding: 1px; } .month .ctl { width: 30px; height: 30px; } #monthDisplay { min-width: 92px; font-size: 16px; }
+            .stat { height: 32px; padding: 0 12px; gap: 12px; font-size: 13px; white-space: nowrap; } .stat button { width: 20px; height: 20px; }
+            #app .ctl svg { width: 16px; height: 16px; }
+            .palette { margin: 0; padding: 6px 10px; }
+            #toolbar { gap: 4px 12px; }
+            .pgroup { gap: 6px; } .pgroup > span { line-height: 24px; } .pgroup > div { gap: 3px; }
+            .chip { height: 24px; min-width: 32px; padding: 0 6px; font-size: 12px; border-radius: 6px; }
+
+            #tableContainer { flex: 0 1 auto; min-height: 160px; max-height: none; }
+            #mainTable { min-width: 0; }
+            #mainTable tbody td, #mainTable tfoot td { height: var(--row, 32px); }
+            #mainTable tbody td.cell { font-size: var(--cellfs, 12px); line-height: 1; overflow: hidden; white-space: nowrap; }
+            #mainTable tbody td.cell.long { font-size: calc(var(--cellfs, 12px) * .8); }
+            #mainTable tbody .c-name, #mainTable tbody .c-shift, #mainTable tfoot td, #mainTable .c-off { line-height: 1; }
+            #mainTable .namebtn { line-height: 1; display: block; }
+            #mainTable .namebtn { height: calc(var(--row, 32px) - 3px); }
+            #mainTable .acts { height: var(--row, 32px); } #mainTable .acts button { height: calc(var(--row, 32px) - 4px); }
+            #mainTable .addbtn { width: 18px; height: 18px; vertical-align: middle; } #mainTable .addbtn svg { width: 14px; height: 14px; }
+            #mainTable thead tr:nth-child(1) th.day { height: 6px; } #mainTable thead tr:nth-child(2) th { height: 16px; line-height: 16px; } #mainTable thead tr:nth-child(3) th { height: 26px; }
+            #mainTable .hol { font-size: 11px; line-height: 13px; margin-top: 3px; } .today-dot { width: 22px; height: 22px; }
+
+            .notes { flex: 1 0 68px; max-height: 180px; margin: 0; gap: 8px; grid-template-columns: repeat(3, minmax(0, 1fr)) 148px; }
+            .note { padding: 6px 12px; overflow: auto; border-radius: 12px; }
+            .note h2 { font-size: 13px; margin-bottom: 2px; } #app .note h2 svg { width: 14px; height: 14px; }
+            .note div { min-height: 32px; font-size: 13px; line-height: 1.5; }
+            .foot { width: auto; margin: 0; padding: 6px 12px; min-height: 0; display: flex; flex-wrap: wrap; align-content: center; justify-content: flex-start; gap: 2px 12px; border-radius: 12px; font-size: 12px; }
+            .foot #syncTime:empty { display: none; }
+            .foot .ctl { height: 24px; padding: 0 8px; font-size: 12px; margin-left: auto; }
+        }
+        @media (min-width: 1024px) {
+            #app.tight { gap: 4px; padding: 6px 12px; }
+            .tight .bar { margin-bottom: 4px; } .tight .palette { padding: 4px 10px; } .tight .chip { height: 21px; } .tight .pgroup > span { line-height: 21px; }
+            .tight .notes { flex-basis: 48px; } .tight .note { padding: 4px 12px; } .tight .note h2 { margin: 0; line-height: 16px; } .tight .note div { min-height: 18px; font-size: 12px; }
+            .tight .foot { padding: 2px 12px; }
+            .tight #mainTable .hol { font-size: 9px; line-height: 10px; margin-top: 1px; } .tight #mainTable thead tr:nth-child(2) th { height: 13px; line-height: 13px; font-size: 11px; } .tight #mainTable thead tr:nth-child(3) th { height: 21px; font-size: 13px; line-height: 1; }
+            .tight .today-dot { width: 19px; height: 19px; }
+            .tight #mainTable .c-name { font-size: 13px; } .tight #mainTable tfoot td { font-size: 12px; } .tight #mainTable .addbtn { width: 15px; height: 15px; } .tight #mainTable .addbtn svg { width: 12px; height: 12px; }
+        }
+        @media (min-width: 1024px) and (max-width: 1240px) { .bar h1 { font-size: 18px; } .stat { gap: 8px; padding: 0 8px; } }
+        @media (min-width: 1024px) { #toolbar .chip.on { transform: none; margin: 0 4px; box-shadow: 0 0 0 1px #fff, 0 0 0 3px #0f172a; animation-name: chip-ring-sm; } }
+        @keyframes chip-ring-sm { 0%,100% { box-shadow: 0 0 0 1px #fff, 0 0 0 3px #0f172a; } 50% { box-shadow: 0 0 0 1px #fff, 0 0 0 3px #0f172a, 0 0 0 6px rgba(15,23,42,.16); } }
     </style>
 </head>
 <body>
@@ -396,14 +446,13 @@
             <section class="note"><h2><i data-lucide="message-square"></i>一般記事</h2><div id="noteGeneral" contenteditable="true" role="textbox" aria-multiline="true" aria-label="一般記事" onblur="window.saveNotes('general')"></div></section>
             <section class="note staff"><h2><i data-lucide="users"></i>員工記事</h2><div id="noteStaff" contenteditable="true" role="textbox" aria-multiline="true" aria-label="員工記事" onblur="window.saveNotes('staff')"></div></section>
             <section class="note boss"><h2><i data-lucide="shield-alert"></i>主管記事</h2><div id="noteAdmin" contenteditable="true" role="textbox" aria-multiline="true" aria-label="主管記事" onblur="window.saveNotes('admin')"></div></section>
-        </div>
-
-        <footer id="adminStatusBar" class="foot no-print">
+        <footer id="adminStatusBar" class="foot">
             <span id="statusDot"></span>
             <span id="statusLabel">連線中</span>
             <span id="syncTime"></span>
             <button type="button" id="quickLogoutBtn" class="ctl hidden" onclick="window.logout()">登出</button>
         </footer>
+        </div>
     </div>
 
     <!-- 移除背景點擊關閉視窗功能，防止操作誤觸 -->
@@ -817,6 +866,31 @@
             box.scrollLeft = th.offsetLeft - frozen - th.offsetWidth;
         };
 
+        // 電腦版：依螢幕高度與寬度調整列高和字級，讓整張班表不用捲動就能看完
+        window.fitScreen = () => {
+            const table = document.getElementById('mainTable');
+            const rows = document.querySelectorAll('#tableBody tr, #tableFoot tr').length;
+            if (window.innerWidth < 1024 || !rows) return;
+            const $ = (id) => document.getElementById(id);
+            const app = $('app');
+            const rowFor = () => {
+                const notes = document.querySelector('.notes');
+                const free = window.innerHeight - 34 - parseFloat(getComputedStyle(notes).flexBasis) - document.querySelector('#app > header').offsetHeight - $('tableHead').offsetHeight;
+                return Math.floor(free / rows * 2) / 2;
+            };
+            app.classList.remove('tight');
+            let row = rowFor();
+            if (row < 24) { app.classList.add('tight'); row = rowFor(); }
+            row = Math.max(15, Math.min(40, row));
+            table.style.setProperty('--row', `${row}px`);
+            const day = table.querySelector('th.day');
+            const w = day ? day.offsetWidth : 40;
+            const byWidth = w < 32 ? 9 : w < 35 ? 10 : w < 38 ? 11 : w < 46 ? 12 : 14;
+            table.style.setProperty('--cellfs', `${Math.min(byWidth, Math.max(10, Math.floor(row * .6)))}px`);
+        };
+        window.addEventListener('resize', () => window.fitScreen());
+        if (document.fonts) document.fonts.ready.then(() => window.fitScreen());
+
         window.render = () => {
             const days = new Date(window.currentYear, window.currentMonth + 1, 0).getDate();
             const isLocked = !!window.lockedMonths[`${window.currentYear}-${window.currentMonth + 1}`];
@@ -885,7 +959,7 @@
                         const isOff = window.isOffDayTag(v);
                         if (isOff) offCount++;
                         const show = window.showOnlyOff && v && !isOff ? "" : v;
-                        bHtml += `<td onclick="window.cellClick('${x.ds}', '${m.trim()}')" class="cell${isOff ? ' off' : ''}${show ? '' : ' empty'}${x.red ? ' red' : ''}${popAge < 450 && pop.key === `${x.ds}|${m.trim()}` ? ' pop' : ''}" style="${window.tagStyle(show)}${popAge < 450 ? `;animation-delay:-${popAge}ms` : ''}">${show}</td>`;
+                        bHtml += `<td onclick="window.cellClick('${x.ds}', '${m.trim()}')" class="cell${/[^\d]{4}/.test(show) ? ' long' : ''}${isOff ? ' off' : ''}${show ? '' : ' empty'}${x.red ? ' red' : ''}${popAge < 450 && pop.key === `${x.ds}|${m.trim()}` ? ' pop' : ''}" style="${window.tagStyle(show)}${popAge < 450 ? `;animation-delay:-${popAge}ms` : ''}">${show}</td>`;
                     });
                     bHtml += `<td class="c-off">${offCount}</td></tr>`;
                 });
@@ -912,6 +986,7 @@
             }).join('');
 
             lucide.createIcons();
+            window.fitScreen();
         };
 
         window.moveStaff = async (gi, mi, dir) => {
