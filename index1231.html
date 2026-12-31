@@ -263,14 +263,96 @@
             #paletteToggle svg { margin-left: auto; }
             .palette.open #paletteToggle svg { transform: rotate(180deg); }
             #toolbar { display: none; }
-            .palette.open #toolbar { display: flex; flex-direction: column; flex-wrap: nowrap; gap: 12px; max-height: 60dvh; overflow-y: auto; padding: 8px 4px 12px; }
+            .palette.open #toolbar { display: flex; flex-direction: column; flex-wrap: nowrap; gap: 12px; max-height: 60dvh; overflow-y: auto; padding: 8px 8px 12px; }
             .pgroup { flex-direction: column; gap: 4px; }
             .pgroup > span { line-height: 20px; }
             .pgroup > div { gap: 8px; }
             #toolbar .chip { height: 40px; min-width: 56px; font-size: 15px; border-radius: 8px; }
         }
-        @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
+        
         @media print { .modal-overlay { font-size: 0.65rem; } }
+
+        /* ===== 原本的鮮明風格與動態 ===== */
+        :root { --ink: #1e293b; --ink-2: #475569; --ink-3: #64748b; --line: #e8edf3; --line-2: #cbd5e1; --page: #f8fafc; --raised: #f1f5f9; --red: #e11d48; --red-bg: #fff1f2; }
+        body { background: linear-gradient(180deg, #eef4ff 0, #f8fafc 260px); }
+        .bar h1 { font-size: 26px; font-weight: 900; line-height: 36px; }
+        .bar h1 span { color: #2563eb; }
+        .ctl { border-radius: 12px; font-weight: 700; box-shadow: 0 1px 3px rgba(15,23,42,.08); transition: all .2s; }
+        .ctl:hover { transform: translateY(-1px); box-shadow: 0 4px 12px rgba(15,23,42,.12); }
+        .ctl:active, .chip:active, .stat button:active { transform: scale(.94); }
+        .ctl[aria-pressed="true"] { background: #2563eb; border-color: #2563eb; }
+        .ctl.main, .ctl.main:hover { background: #1e293b; border-color: #1e293b; }
+        .ctl.main.on, .ctl.main.on:hover { background: #059669; border-color: #059669; }
+        #lockStatusBtn { border-radius: 18px; }
+        #lockStatusBtn:not(.is-locked) #lockIcon { color: #10b981; }
+        .month { background: #fff; padding: 4px; border-radius: 14px; border: 1px solid var(--line); box-shadow: 0 1px 3px rgba(15,23,42,.08); }
+        .month .ctl { border: 0; box-shadow: none; height: 32px; width: 32px; }
+        #monthDisplay { font-weight: 900; }
+        .stat { background: #fff; height: 40px; padding: 0 16px; border-radius: 14px; border: 1px solid var(--line); box-shadow: 0 1px 3px rgba(15,23,42,.08); font-weight: 500; }
+        .stat span:first-child b { color: #2563eb; }
+        .stat b { font-weight: 900; } .stat b.fine { color: #059669; }
+        .stat b.short { animation: num-beat 1.6s ease-in-out infinite; }
+        .stat button { transition: all .2s; } .stat button:hover { background: #dbeafe; color: #2563eb; }
+        .palette, .note, #tableContainer { border-radius: 16px; box-shadow: 0 2px 16px rgba(15,23,42,.06); }
+        .pgroup > span { font-weight: 700; }
+        .chip { font-weight: 700; border-radius: 8px; transition: transform .15s, box-shadow .15s, filter .15s; }
+        #toolbar .chip:hover { transform: translateY(-2px); box-shadow: 0 4px 10px rgba(15,23,42,.2); }
+        #toolbar .chip.on { transform: scale(1.1); outline: 0; box-shadow: 0 0 0 2px #fff, 0 0 0 4px #0f172a; animation: chip-ring 1.6s ease-in-out infinite; }
+
+        #mainTable thead th { background: #f8fafc; font-weight: 700; }
+        #mainTable thead tr:nth-child(3) th { font-weight: 900; }
+        #mainTable thead th.red, #mainTable thead tr:nth-child(3) th.red { background: #fff1f2; color: #f43f5e; }
+        #mainTable tr.g-早 > .c-name, #mainTable tr.g-早 > .c-shift { background: #fff8e1; }
+        #mainTable tr.g-中 > .c-name, #mainTable tr.g-中 > .c-shift, #mainTable tr.g-晚 > .c-name, #mainTable tr.g-晚 > .c-shift { background: #eafaf0; }
+        #mainTable tr.g-夜 > .c-name, #mainTable tr.g-夜 > .c-shift { background: #f4eefe; }
+        #mainTable .c-name { font-weight: 700; } .namebtn { font-weight: 700; }
+        #mainTable .c-shift { font-weight: 900; }
+        #mainTable tr.g-早 > .c-shift { color: #b45309; } #mainTable tr.g-中 > .c-shift, #mainTable tr.g-晚 > .c-shift { color: #047857; } #mainTable tr.g-夜 > .c-shift { color: #6d28d9; }
+        #mainTable tbody tr:hover > .c-name { background: #dbeafe; color: #1d4ed8; }
+        #mainTable tbody td.cell { font-weight: 700; border-right-color: rgba(255,255,255,.7); border-bottom-color: rgba(255,255,255,.7); transition: filter .15s, box-shadow .15s; }
+        #mainTable tbody td.cell.empty { border-color: var(--line); }
+        #mainTable tbody td.cell:hover { filter: brightness(1.08); box-shadow: inset 0 0 0 2px #0f172a; }
+        #mainTable .c-off { color: #2563eb; font-weight: 900; font-size: 14px; }
+        #mainTable tfoot tr:nth-child(1) .c-name { color: #b45309; } #mainTable tfoot tr:nth-child(2) .c-name { color: #047857; } #mainTable tfoot tr:nth-child(3) .c-name { color: #6d28d9; }
+        #mainTable tfoot td.full { font-weight: 900; }
+        #mainTable tfoot td.over { font-weight: 900; animation: alert-pulse .9s ease-in-out infinite; }
+        .today-dot { background: #2563eb; animation: today-ring 2s ease-out infinite; }
+        #mainTable td.pop { animation: cell-pop .45s cubic-bezier(.34,1.56,.64,1); position: relative; z-index: 5; }
+        .acts { background: #1e293b; animation: acts-in .18s ease-out; }
+        .addbtn { color: #3b82f6; transition: all .2s; } .addbtn:hover { background: #dbeafe; color: #1d4ed8; transform: rotate(90deg); }
+
+        .note { transition: all .2s; } .note:hover { box-shadow: 0 8px 24px rgba(15,23,42,.1); transform: translateY(-2px); }
+        .note h2 { display: flex; align-items: center; gap: 8px; color: #64748b; }
+        .note.staff h2 { color: #2563eb; } .note.boss { background: #fff7f8; border-color: #ffe4e6; } .note.boss h2 { color: #e11d48; }
+        .foot { background: #fff; width: fit-content; margin-left: auto; padding: 8px 16px; border-radius: 16px; border: 1px solid var(--line); box-shadow: 0 2px 16px rgba(15,23,42,.06); font-weight: 700; }
+        #statusDot { display: inline-block; width: 8px; height: 8px; border-radius: 4px; background: #10b981; margin-right: -8px; animation: dot-ping 1.8s ease-out infinite; }
+
+        .modal-overlay { background: rgba(15,23,42,.7); backdrop-filter: blur(8px); }
+        .modal-overlay:not(.hidden) .modal-content { animation: modal-in .22s ease-out; }
+        .modal-content { border-radius: 20px; }
+        .modal-head { background: #1e293b; color: #fff; border: 0; font-weight: 700; }
+        .modal-head button:hover { background-color: rgba(255,255,255,.14); }
+        .modal-head .bg-blue-600:hover { background-color: #3b82f6; }
+        .admin-btn { height: 52px; border-radius: 12px; background: #f8fafc; font-weight: 700; transition: all .2s; }
+        .admin-btn:hover { background: #eff6ff; transform: translateX(4px); }
+        .admin-btn svg { width: 20px; height: 20px; }
+
+        @keyframes alert-pulse { 0%,100% { background: #e11d48; color: #fff; } 50% { background: #ffe4e6; color: #e11d48; } }
+        @keyframes num-beat { 0%,100% { transform: scale(1); } 50% { transform: scale(1.3); } }
+        @keyframes chip-ring { 0%,100% { box-shadow: 0 0 0 2px #fff, 0 0 0 4px #0f172a; } 50% { box-shadow: 0 0 0 2px #fff, 0 0 0 4px #0f172a, 0 0 0 8px rgba(15,23,42,.14); } }
+        @keyframes today-ring { 0% { box-shadow: 0 0 0 0 rgba(37,99,235,.5); } 70%,100% { box-shadow: 0 0 0 7px rgba(37,99,235,0); } }
+        @keyframes dot-ping { 0% { box-shadow: 0 0 0 0 rgba(16,185,129,.6); } 70%,100% { box-shadow: 0 0 0 8px rgba(16,185,129,0); } }
+        @keyframes cell-pop { 0% { transform: scale(.6); } 60% { transform: scale(1.18); } 100% { transform: scale(1); } }
+        @keyframes acts-in { from { opacity: 0; transform: translateX(-8px); } }
+        @keyframes modal-in { from { opacity: 0; transform: translateY(12px) scale(.97); } }
+        @media print { .modal-content { animation: none !important; } }
+        @media (max-width: 767px) {
+            .bar h1 { font-size: 22px; line-height: 28px; }
+            .month .ctl { height: 36px; width: 36px; }
+            .stat { width: 100%; height: 40px; justify-content: space-between; }
+            .foot { width: 100%; }
+            .palette { border-radius: 20px 20px 0 0; box-shadow: 0 -8px 28px rgba(15,23,42,.16); }
+        }
     </style>
 </head>
 <body>
@@ -280,7 +362,7 @@
     <div id="app">
         <header class="no-print">
             <div class="bar">
-                <h1>中清行館排班系統</h1>
+                <h1>中清行館 <span>排班系統</span></h1>
                 <div class="month">
                     <button type="button" class="ctl icon" onclick="window.changeMonth(-1)" aria-label="上個月" title="上個月"><i data-lucide="chevron-left"></i></button>
                     <span id="monthDisplay"></span>
@@ -292,8 +374,8 @@
                     <button type="button" id="undoBtn" class="ctl icon" onclick="window.undo()" aria-label="復原" title="復原" disabled><i data-lucide="undo-2"></i></button>
                     <button type="button" id="redoBtn" class="ctl icon" onclick="window.redo()" aria-label="重做" title="重做" disabled><i data-lucide="redo-2"></i></button>
                 </div>
-                <button type="button" id="viewToggleBtn" class="ctl" onclick="window.toggleView()" aria-pressed="false" title="只顯示休假">只看休假</button>
-                <button type="button" id="loginTrigger" class="ctl main" onclick="window.handleLoginBtnClick()"><span id="loginLabel">管理</span></button>
+                <button type="button" id="viewToggleBtn" class="ctl" onclick="window.toggleView()" aria-pressed="false" title="只顯示休假"><i data-lucide="eye"></i>只看休假</button>
+                <button type="button" id="loginTrigger" class="ctl main" onclick="window.handleLoginBtnClick()"><i data-lucide="settings"></i><span id="loginLabel">管理</span></button>
             </div>
             <div class="palette" id="palette">
                 <div id="toolbar"></div>
@@ -311,12 +393,13 @@
         </div>
 
         <div class="notes no-print">
-            <section class="note"><h2>一般記事</h2><div id="noteGeneral" contenteditable="true" role="textbox" aria-multiline="true" aria-label="一般記事" onblur="window.saveNotes('general')"></div></section>
-            <section class="note"><h2>員工記事</h2><div id="noteStaff" contenteditable="true" role="textbox" aria-multiline="true" aria-label="員工記事" onblur="window.saveNotes('staff')"></div></section>
-            <section class="note"><h2>主管記事</h2><div id="noteAdmin" contenteditable="true" role="textbox" aria-multiline="true" aria-label="主管記事" onblur="window.saveNotes('admin')"></div></section>
+            <section class="note"><h2><i data-lucide="message-square"></i>一般記事</h2><div id="noteGeneral" contenteditable="true" role="textbox" aria-multiline="true" aria-label="一般記事" onblur="window.saveNotes('general')"></div></section>
+            <section class="note staff"><h2><i data-lucide="users"></i>員工記事</h2><div id="noteStaff" contenteditable="true" role="textbox" aria-multiline="true" aria-label="員工記事" onblur="window.saveNotes('staff')"></div></section>
+            <section class="note boss"><h2><i data-lucide="shield-alert"></i>主管記事</h2><div id="noteAdmin" contenteditable="true" role="textbox" aria-multiline="true" aria-label="主管記事" onblur="window.saveNotes('admin')"></div></section>
         </div>
 
         <footer id="adminStatusBar" class="foot no-print">
+            <span id="statusDot"></span>
             <span id="statusLabel">連線中</span>
             <span id="syncTime"></span>
             <button type="button" id="quickLogoutBtn" class="ctl hidden" onclick="window.logout()">登出</button>
@@ -407,8 +490,8 @@
             return window.showDialog(`
                 <div class="text-center pb-2">
                     ${icon}
-                    <h3 class="text-base font-bold text-slate-800 mb-6 whitespace-pre-line leading-relaxed">${message}</h3>
-                    <button type="button" id="diaBtn" class="w-full bg-slate-900 text-white font-bold py-3.5 rounded-lg hover:bg-slate-800 ">確定</button>
+                    <h3 class="text-base font-black text-slate-800 mb-6 whitespace-pre-line leading-relaxed">${message}</h3>
+                    <button type="button" id="diaBtn" class="w-full bg-slate-900 text-white font-bold py-3.5 rounded-xl hover:bg-slate-800 shadow-lg transition-transform active:scale-95">確定</button>
                 </div>
             `, (close) => {
                 const btn = document.getElementById('diaBtn');
@@ -421,10 +504,10 @@
             return window.showDialog(`
                 <div class="text-center pb-2">
                     <i data-lucide="help-circle" class="text-amber-500 w-12 h-12 mx-auto mb-4"></i>
-                    <h3 class="text-base font-bold text-slate-800 mb-6 whitespace-pre-line leading-relaxed">${message}</h3>
+                    <h3 class="text-base font-black text-slate-800 mb-6 whitespace-pre-line leading-relaxed">${message}</h3>
                     <div class="grid grid-cols-2 gap-3">
-                        <button type="button" id="diaBtnCancel" class="w-full bg-slate-100 text-slate-500 font-bold py-3.5 rounded-lg hover:bg-slate-200 transition-colors">取消</button>
-                        <button type="button" id="diaBtnOk" class="w-full bg-slate-900 text-white font-bold py-3.5 rounded-lg hover:bg-slate-800 ">確定</button>
+                        <button type="button" id="diaBtnCancel" class="w-full bg-slate-100 text-slate-500 font-bold py-3.5 rounded-xl hover:bg-slate-200 transition-colors">取消</button>
+                        <button type="button" id="diaBtnOk" class="w-full bg-slate-900 text-white font-bold py-3.5 rounded-xl hover:bg-slate-800 shadow-lg transition-transform active:scale-95">確定</button>
                     </div>
                 </div>
             `, (close) => {
@@ -438,11 +521,11 @@
         window.customPrompt = (message, defaultVal = "", type = "text") => {
             return window.showDialog(`
                 <div class="text-center pb-2">
-                    <h3 class="text-base font-bold text-slate-800 mb-4 whitespace-pre-line leading-relaxed">${message}</h3>
-                    <input type="${type}" id="diaInput" value="${defaultVal}" class="w-full bg-slate-50 border-2 border-slate-200 rounded-lg px-4 py-3.5 mb-6 text-center font-bold outline-none focus:border-blue-500 focus:bg-white transition-all text-lg" autocomplete="off">
+                    <h3 class="text-base font-black text-slate-800 mb-4 whitespace-pre-line leading-relaxed">${message}</h3>
+                    <input type="${type}" id="diaInput" value="${defaultVal}" class="w-full bg-slate-50 border-2 border-slate-200 rounded-xl px-4 py-3.5 mb-6 text-center font-bold outline-none focus:border-blue-500 focus:bg-white transition-all text-lg" autocomplete="off">
                     <div class="grid grid-cols-2 gap-3">
-                        <button type="button" id="diaBtnCancel" class="w-full bg-slate-100 text-slate-500 font-bold py-3.5 rounded-lg hover:bg-slate-200 transition-colors">取消</button>
-                        <button type="button" id="diaBtnOk" class="w-full bg-slate-900 text-white font-bold py-3.5 rounded-lg hover:bg-slate-800 ">確認</button>
+                        <button type="button" id="diaBtnCancel" class="w-full bg-slate-100 text-slate-500 font-bold py-3.5 rounded-xl hover:bg-slate-200 transition-colors">取消</button>
+                        <button type="button" id="diaBtnOk" class="w-full bg-slate-900 text-white font-bold py-3.5 rounded-xl hover:bg-slate-800 shadow-lg transition-transform active:scale-95">確認</button>
                     </div>
                 </div>
             `, (close) => {
@@ -688,11 +771,11 @@
             window.closeModal(); window.render();
         };
 
-        // ===== 班別顏色：上班用淺底深字，休假用實心色（可在管理選單切換成鮮豔） =====
-        try { window.vividCells = localStorage.getItem('schedule_cell_style') === 'vivid'; } catch { window.vividCells = false; }
+        // ===== 班別顏色：預設鮮豔色塊，可在管理選單切換成淺色 =====
+        try { window.vividCells = localStorage.getItem('schedule_cell_style_v2') !== 'soft'; } catch { window.vividCells = true; }
         window.setCellStyle = (vivid) => {
             window.vividCells = vivid;
-            try { localStorage.setItem('schedule_cell_style', vivid ? 'vivid' : 'soft'); } catch {}
+            try { localStorage.setItem('schedule_cell_style_v2', vivid ? 'vivid' : 'soft'); } catch {}
             window.render(); window.renderToolbar(); window.renderAdminTools();
         };
         const hexToRgb = (h) => { const m = /^#?([0-9a-f]{6})$/i.exec(h || ""); return m ? [0, 2, 4].map(i => parseInt(m[1].substr(i, 2), 16)) : [100, 116, 139]; };
@@ -744,16 +827,19 @@
             $('lockIcon').innerHTML = `<i data-lucide="${isLocked ? 'lock' : 'lock-open'}"></i>`;
             $('lockText').innerText = isLocked ? "已鎖定" : "開放中";
             $('lockStatusBtn').classList.toggle('is-locked', isLocked);
+            $('lockStatusBtn').classList.toggle('animate-lock-breath-ring', isLocked);
+            $('loginTrigger').classList.toggle('on', window.isAdmin);
             $('tableContainer').classList.toggle('is-locked', isLocked);
             $('statusLabel').innerText = window.isAdmin ? "管理模式" : "已連線";
             $('quickLogoutBtn').classList.toggle('hidden', !window.isAdmin);
             $('loginLabel').innerText = window.isAdmin ? "管理選單" : "管理";
 
+            const pop = window._popCell || { key: '', at: 0 }, popAge = Math.max(0, Math.round(performance.now() - pop.at));
             const visibleOf = (g) => g.members.filter(m => !(g.hiddenMembers || []).includes(m));
             const totalStaff = window.staffGroups.reduce((acc, g) => acc + visibleOf(g).length, 0);
             const gap = window.requiredStaff - totalStaff;
             const step = (v, icon, label) => window.isAdmin ? `<button type="button" onclick="window.adjReq(${v})" aria-label="${label}" title="${label}"><i data-lucide="${icon}"></i></button>` : '';
-            $('staffStat').innerHTML = `<span>應有 ${step(-1, 'minus', '應有人數減一')}<b>${window.requiredStaff}</b>${step(1, 'plus', '應有人數加一')}</span><span>現有 <b>${totalStaff}</b></span><span>缺額 <b class="${gap > 0 ? 'short' : ''}">${gap}</b></span>`;
+            $('staffStat').innerHTML = `<span>應有 ${step(-1, 'minus', '應有人數減一')}<b>${window.requiredStaff}</b>${step(1, 'plus', '應有人數加一')}</span><span>現有 <b>${totalStaff}</b></span><span>缺額 <b style="display:inline-block" class="${gap > 0 ? 'short' : 'fine'}">${gap}</b></span>`;
 
             $('mainTable').style.setProperty('--days', days);
             $('mainColgroup').innerHTML = `<col style="width: var(--col-name);"><col style="width: var(--col-shift);">` + `<col>`.repeat(days) + `<col style="width: var(--col-off);">`;
@@ -784,7 +870,7 @@
                 members.forEach((m, mi) => {
                     const active = window.isAdmin && window._activeStaff === m;
                     let offCount = 0;
-                    bHtml += `<tr class="${mi === 0 ? 'gstart' : ''}${active ? ' act' : ''}"><td class="c-name">` +
+                    bHtml += `<tr class="g-${gType} ${mi === 0 ? 'gstart' : ''}${active ? ' act' : ''}"><td class="c-name">` +
                         (window.isAdmin ? `<button type="button" class="namebtn" onclick="window.toggleStaffActions('${m}')" aria-expanded="${active}" title="調整 ${m}">${m}</button>` : `<span>${m}</span>`) +
                         (active ? `<div class="acts no-print">
                             <button type="button" onclick="window.moveStaff(${gi}, ${mi}, -1)" aria-label="上移" title="上移"><i data-lucide="chevron-up"></i></button>
@@ -799,13 +885,13 @@
                         const isOff = window.isOffDayTag(v);
                         if (isOff) offCount++;
                         const show = window.showOnlyOff && v && !isOff ? "" : v;
-                        bHtml += `<td onclick="window.cellClick('${x.ds}', '${m.trim()}')" class="cell${isOff ? ' off' : ''}${show ? '' : ' empty'}${x.red ? ' red' : ''}" style="${window.tagStyle(show)}">${show}</td>`;
+                        bHtml += `<td onclick="window.cellClick('${x.ds}', '${m.trim()}')" class="cell${isOff ? ' off' : ''}${show ? '' : ' empty'}${x.red ? ' red' : ''}${popAge < 450 && pop.key === `${x.ds}|${m.trim()}` ? ' pop' : ''}" style="${window.tagStyle(show)}${popAge < 450 ? `;animation-delay:-${popAge}ms` : ''}">${show}</td>`;
                     });
                     bHtml += `<td class="c-off">${offCount}</td></tr>`;
                 });
 
                 if (window.isAdmin && members.length === 0) {
-                    bHtml += `<tr class="gstart"><td class="c-name" style="color:var(--ink-3)">無人員</td><td class="c-shift">${add}</td><td colspan="${days + 1}"></td></tr>`;
+                    bHtml += `<tr class="g-${gType} gstart"><td class="c-name" style="color:var(--ink-3)">無人員</td><td class="c-shift">${add}</td><td colspan="${days + 1}"></td></tr>`;
                 }
             });
             if (!bHtml) bHtml = `<tr><td colspan="${days + 3}" class="blank">${window._personnelLoaded ? '這個月還沒有人員名單，可到管理選單複製上月名單' : '載入中'}</td></tr>`;
@@ -929,14 +1015,14 @@
         window.renderAdminTools = () => {
             const box = document.getElementById('modalBox'); box.style.maxWidth = "450px";
             box.innerHTML = `
-                <div class="modal-head"><div class="text-xs font-bold">管理選單</div><button type="button" onclick="window.closeModal()"><i data-lucide="x" class="w-5 h-5"></i></button></div>
+                <div class="modal-head"><div class="text-xs font-black">管理選單</div><button type="button" onclick="window.closeModal()"><i data-lucide="x" class="w-5 h-5"></i></button></div>
                 <div class="p-6 bg-white flex flex-col gap-1">
-                    <button type="button" class="admin-btn" onclick="window.promptCopyPrevMonth()"><i data-lucide="copy" class="text-slate-500 w-[18px] h-[18px]"></i> 複製上月人員名單</button>
-                    <button type="button" class="admin-btn" onclick="window.openTagManager()"><i data-lucide="tags" class="text-slate-500 w-[18px] h-[18px]"></i> 標記工具管理</button>
-                    <button type="button" class="admin-btn" onclick="window.openPosMappingManager()"><i data-lucide="briefcase" class="text-slate-500 w-[18px] h-[18px]"></i> 崗位預設值配對設定</button>
-                    <button type="button" class="admin-btn" onclick="window.openHiddenManager()"><i data-lucide="eye" class="text-slate-500 w-[18px] h-[18px]"></i> 隱藏人員管理</button>
-                    <button type="button" class="admin-btn" onclick="window.openPrintPreview()"><i data-lucide="printer" class="text-slate-500 w-[18px] h-[18px]"></i> 輸出全月排班表</button>
-                    <button type="button" class="admin-btn" onclick="window.openWeeklyPrintSelector()"><i data-lucide="calendar-days" class="text-slate-500 w-[18px] h-[18px]"></i> 輸出週期班表</button>
+                    <button type="button" class="admin-btn" onclick="window.promptCopyPrevMonth()"><i data-lucide="copy" class="text-purple-500"></i> 複製上月人員名單</button>
+                    <button type="button" class="admin-btn" onclick="window.openTagManager()"><i data-lucide="tags" class="text-blue-500"></i> 標記工具管理</button>
+                    <button type="button" class="admin-btn" onclick="window.openPosMappingManager()"><i data-lucide="briefcase" class="text-emerald-500"></i> 崗位預設值配對設定</button>
+                    <button type="button" class="admin-btn" onclick="window.openHiddenManager()"><i data-lucide="eye" class="text-amber-500"></i> 隱藏人員管理</button>
+                    <button type="button" class="admin-btn" onclick="window.openPrintPreview()"><i data-lucide="printer" class="text-slate-500"></i> 輸出全月排班表</button>
+                    <button type="button" class="admin-btn" onclick="window.openWeeklyPrintSelector()"><i data-lucide="calendar-days" class="text-indigo-500"></i> 輸出週期班表</button>
                     <div class="flex items-center justify-between pt-4 mt-2 border-t">
                         <span class="text-sm text-slate-600">班別配色</span>
                         <div class="seg" role="group" aria-label="班別配色">
@@ -945,7 +1031,7 @@
                         </div>
                     </div>
                     <div class="pt-4">
-                        <button type="button" onclick="window.logout()" class="text-rose-700 font-bold text-sm w-full py-3 bg-rose-50 rounded-lg hover:bg-rose-100 transition">登出管理模式</button>
+                        <button type="button" onclick="window.logout()" class="text-rose-600 font-black text-sm w-full py-3 bg-rose-50 rounded-xl hover:bg-rose-100 transition">登出管理模式</button>
                     </div>
                 </div>`;
             document.getElementById('modalOverlay').classList.remove('hidden'); lucide.createIcons();
@@ -958,14 +1044,14 @@
                 const hidden = g.hiddenMembers || [];
                 hidden.forEach((m, hi) => {
                     listHtml += `
-                        <div class="flex items-center justify-between p-3 bg-slate-50 border rounded-lg mb-2">
-                            <div class="flex flex-col"><span class="text-xs text-slate-500 font-bold">${g.group}</span><span class="font-bold">${m}</span></div>
-                            <button type="button" onclick="window.restoreStaff(${gi}, ${hi})" class="bg-slate-900 text-white px-4 py-1.5 rounded-lg font-bold text-xs flex items-center gap-1"><i data-lucide="eye" class="w-3 h-3"></i> 復原</button>
+                        <div class="flex items-center justify-between p-3 bg-slate-50 border rounded-xl mb-2">
+                            <div class="flex flex-col"><span class="text-xs text-slate-500 font-black">${g.group}</span><span class="font-bold">${m}</span></div>
+                            <button type="button" onclick="window.restoreStaff(${gi}, ${hi})" class="bg-blue-600 text-white px-4 py-1.5 rounded-lg font-black text-xs flex items-center gap-1"><i data-lucide="eye" class="w-3 h-3"></i> 復原</button>
                         </div>`;
                 });
             });
             box.innerHTML = `
-                <div class="modal-head"><div class="font-bold text-sm">隱藏人員管理</div><button type="button" onclick="window.renderAdminTools()"><i data-lucide="arrow-left"></i></button></div>
+                <div class="modal-head"><div class="font-black text-sm">隱藏人員管理</div><button type="button" onclick="window.renderAdminTools()"><i data-lucide="arrow-left"></i></button></div>
                 <div class="p-6 max-h-[60vh] overflow-y-auto">
                     ${listHtml || '<p class="text-center py-8 text-slate-500 font-bold">目前沒有隱藏中的人員</p>'}
                 </div>`;
@@ -983,11 +1069,11 @@
         window.openTagManager = () => {
             const box = document.getElementById('modalBox'); box.style.maxWidth = "480px";
             const tagsHtml = window.customTags.map((t, i) => `
-                <div class="flex items-center justify-between p-2 bg-slate-50 rounded-lg border text-xs">
+                <div class="flex items-center justify-between p-2 bg-slate-50 rounded-xl border text-xs">
                     <div class="flex items-center gap-1.5 min-w-0">
                         <div class="w-3.5 h-3.5 rounded flex-shrink-0" style="background-color: ${t.color}"></div>
                         <span class="font-bold text-slate-700 truncate">${t.text}</span>
-                        ${window.isOffDayTag(t.text) ? '<span class="px-1 py-0.5 bg-rose-100 text-rose-600 rounded text-xs font-bold flex-shrink-0">計休</span>' : ''}
+                        ${window.isOffDayTag(t.text) ? '<span class="px-1 py-0.5 bg-rose-100 text-rose-600 rounded text-xs font-black flex-shrink-0">計休</span>' : ''}
                     </div>
                     <div class="flex items-center gap-0.5 flex-shrink-0">
                         <button type="button" onclick="window.moveTag(${i}, -1)" class="p-1 text-slate-500 hover:text-blue-500" title="往前移"><i data-lucide="chevron-up" class="w-3 h-3"></i></button>
@@ -998,17 +1084,17 @@
             const colorsHtml = PRESET_COLORS.map(c => `<div onclick="window.selectTagColor('${c}', this)" class="w-6 h-6 rounded-full cursor-pointer border-2 border-transparent hover:scale-110 transition ${c === window.currentSelectedColor ? '!border-slate-900 scale-110' : ''}" style="background-color: ${c}"></div>`).join('');
             box.innerHTML = `
                 <div class="modal-head">
-                    <div class="font-bold text-sm">標記管理</div>
+                    <div class="font-black text-sm">標記管理</div>
                     <div class="flex items-center gap-2">
-                        <button type="button" onclick="window.autoSortTags()" class="bg-slate-900 hover:bg-slate-700 px-2.5 py-1 rounded-lg text-xs font-bold flex items-center gap-1 transition"><i data-lucide="arrow-down-a-z" class="w-3 h-3"></i> 依顏色排序</button>
+                        <button type="button" onclick="window.autoSortTags()" class="bg-blue-600 hover:bg-blue-500 px-2.5 py-1 rounded-lg text-xs font-black flex items-center gap-1 transition"><i data-lucide="arrow-down-a-z" class="w-3 h-3"></i> 依顏色排序</button>
                         <button type="button" onclick="window.renderAdminTools()"><i data-lucide="arrow-left"></i></button>
                     </div>
                 </div>
                 <div class="p-5 bg-white space-y-4">
                     <div class="grid grid-cols-2 gap-1.5 max-h-56 overflow-y-auto pr-1">${tagsHtml || '<p class="col-span-2 text-center py-4 text-slate-500">無自定義標記</p>'}</div>
                     <div class="border-t pt-4">
-                        <div class="flex gap-2 mb-3"><input type="text" id="newTagText" maxlength="6" placeholder="標記名稱 (如: 例假)" class="flex-1 bg-slate-50 border p-2.5 rounded-lg font-bold text-xs"><button type="button" onclick="window.addTag()" class="bg-slate-900 text-white px-5 rounded-lg font-bold text-xs">新增</button></div>
-                        <div class="flex justify-between items-center bg-slate-50 p-3 rounded-lg">${colorsHtml}</div>
+                        <div class="flex gap-2 mb-3"><input type="text" id="newTagText" maxlength="6" placeholder="標記名稱 (如: 例假)" class="flex-1 bg-slate-50 border p-2.5 rounded-xl font-bold text-xs"><button type="button" onclick="window.addTag()" class="bg-slate-900 text-white px-5 rounded-xl font-black text-xs">新增</button></div>
+                        <div class="flex justify-between items-center bg-slate-50 p-3 rounded-2xl">${colorsHtml}</div>
                         <p class="text-xs text-slate-500 font-bold mt-2 text-center">提示：標記若為「例假、休息日、國訂假日」將自動計入休假天數</p>
                     </div>
                 </div>`;
@@ -1065,19 +1151,19 @@
                     </td>
                 </tr>`).join('');
             box.innerHTML = `
-                <div class="modal-head"><div class="font-bold text-sm">崗位預設值配對</div><button type="button" onclick="window.renderAdminTools()"><i data-lucide="arrow-left"></i></button></div>
+                <div class="modal-head"><div class="font-black text-sm">崗位預設值配對</div><button type="button" onclick="window.renderAdminTools()"><i data-lucide="arrow-left"></i></button></div>
                 <div class="p-6 space-y-4">
-                    <div class="max-h-60 overflow-y-auto border rounded-lg">
+                    <div class="max-h-60 overflow-y-auto border rounded-xl">
                         <table class="w-full text-left">
-                            <thead class="bg-slate-50 text-xs font-bold"><tr><th class="px-3 py-2">人員</th><th class="px-3 py-2">預設崗位</th><th class="px-3 py-2"></th></tr></thead>
+                            <thead class="bg-slate-50 text-xs font-black"><tr><th class="px-3 py-2">人員</th><th class="px-3 py-2">預設崗位</th><th class="px-3 py-2"></th></tr></thead>
                             <tbody>${tableRows || '<tr><td colspan="3" class="text-center py-4 text-slate-500">無資料</td></tr>'}</tbody>
                         </table>
                     </div>
                     <div class="border-t pt-4">
-                        <select id="newPosStaff" class="w-full bg-slate-50 border p-3 rounded-lg mb-2 font-bold">${staffOptions}</select>
+                        <select id="newPosStaff" class="w-full bg-slate-50 border p-3 rounded-xl mb-2 font-bold">${staffOptions}</select>
                         <div class="flex gap-2">
-                            <input type="text" id="newPosName" placeholder="崗位名稱" class="flex-1 bg-slate-50 border p-3 rounded-lg font-bold">
-                            <button type="button" onclick="window.addPosMapping()" class="bg-slate-900 text-white px-6 rounded-lg font-bold">新增</button>
+                            <input type="text" id="newPosName" placeholder="崗位名稱" class="flex-1 bg-slate-50 border p-3 rounded-xl font-bold">
+                            <button type="button" onclick="window.addPosMapping()" class="bg-emerald-600 text-white px-6 rounded-xl font-black">新增</button>
                         </div>
                     </div>
                 </div>`;
@@ -1122,7 +1208,7 @@
             const fn = window.getWeeklyFileName(startEl.value, endEl.value);
             const hasSaved = !!window.savedWeeklySchedules[fn];
             badgeEl.innerHTML = fn
-                ? `<span class="font-mono font-bold text-blue-600 text-sm">${fn}</span> ${hasSaved ? '<span class="ml-2 px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700 text-xs font-bold">已有存檔</span>' : '<span class="ml-2 px-2 py-0.5 rounded-full bg-slate-200 text-slate-600 text-xs font-bold">新建檔案</span>'}`
+                ? `<span class="font-mono font-black text-blue-600 text-sm">${fn}</span> ${hasSaved ? '<span class="ml-2 px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700 text-xs font-black">已有存檔</span>' : '<span class="ml-2 px-2 py-0.5 rounded-full bg-slate-200 text-slate-600 text-xs font-bold">新建檔案</span>'}`
                 : '<span class="text-slate-500">請選擇日期</span>';
         };
 
@@ -1137,13 +1223,13 @@
             const savedEntries = Object.values(window.savedWeeklySchedules || {}).sort((a, b) => (b.fileName || "").localeCompare(a.fileName || ""));
             const savedListHtml = savedEntries.length > 0
                 ? savedEntries.map(item => `
-                    <div class="flex items-center justify-between p-3 bg-slate-50 border border-slate-200 rounded-lg hover:bg-slate-100 transition">
+                    <div class="flex items-center justify-between p-3 bg-slate-50 border border-slate-200 rounded-xl hover:bg-slate-100 transition">
                         <div>
-                            <div class="font-mono font-bold text-xs text-slate-800">${item.fileName}</div>
+                            <div class="font-mono font-black text-xs text-slate-800">${item.fileName}</div>
                             <div class="text-xs text-slate-500 font-bold">${item.startStr} ~ ${item.endStr}</div>
                         </div>
                         <div class="flex items-center gap-1.5">
-                            <button type="button" onclick="window.loadSavedWeeklyPrint('${item.fileName}')" class="bg-slate-900 text-white px-3 py-1.5 rounded-lg font-bold text-xs hover:bg-slate-700">開啟</button>
+                            <button type="button" onclick="window.loadSavedWeeklyPrint('${item.fileName}')" class="bg-blue-600 text-white px-3 py-1.5 rounded-lg font-black text-xs hover:bg-blue-500">開啟</button>
                             <button type="button" onclick="window.deleteSavedWeeklyPrint('${item.fileName}')" class="bg-rose-50 text-rose-500 p-1.5 rounded-lg hover:bg-rose-100" title="刪除存檔"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>
                         </div>
                     </div>`).join('')
@@ -1153,29 +1239,29 @@
                 <div class="modal-head">
                     <div class="flex items-center gap-2">
                         <button type="button" onclick="window.renderAdminTools()" class="p-1 hover:bg-slate-700 rounded"><i data-lucide="arrow-left" class="w-4 h-4"></i></button>
-                        <div class="font-bold text-sm">週期班表輸出</div>
+                        <div class="font-black text-sm">週期班表輸出</div>
                     </div>
                     <button type="button" onclick="window.closeModal()" class="p-1 hover:bg-slate-700 rounded"><i data-lucide="x" class="w-4 h-4"></i></button>
                 </div>
                 <div class="p-6 space-y-5 max-h-[82vh] overflow-y-auto">
                     <div class="grid grid-cols-2 gap-3">
                         <div>
-                            <label class="block text-xs font-bold text-slate-500 mb-1.5">開始日期</label>
-                            <input type="date" id="printStart" value="${startDefault}" onchange="window.updateWeeklyFileNamePreview()" class="w-full bg-slate-50 border p-3 rounded-lg font-bold text-xs">
+                            <label class="block text-xs font-black text-slate-500 mb-1.5">開始日期</label>
+                            <input type="date" id="printStart" value="${startDefault}" onchange="window.updateWeeklyFileNamePreview()" class="w-full bg-slate-50 border p-3 rounded-xl font-bold text-xs">
                         </div>
                         <div>
-                            <label class="block text-xs font-bold text-slate-500 mb-1.5">結束日期</label>
-                            <input type="date" id="printEnd" value="${endDefault}" onchange="window.updateWeeklyFileNamePreview()" class="w-full bg-slate-50 border p-3 rounded-lg font-bold text-xs">
+                            <label class="block text-xs font-black text-slate-500 mb-1.5">結束日期</label>
+                            <input type="date" id="printEnd" value="${endDefault}" onchange="window.updateWeeklyFileNamePreview()" class="w-full bg-slate-50 border p-3 rounded-xl font-bold text-xs">
                         </div>
                     </div>
-                    <div class="bg-slate-50 border border-slate-200 rounded-lg p-3 flex items-center justify-between">
-                        <span class="text-xs font-bold text-slate-500">自動編排檔名：</span>
+                    <div class="bg-slate-50 border border-slate-200 rounded-xl p-3 flex items-center justify-between">
+                        <span class="text-xs font-black text-slate-500">自動編排檔名：</span>
                         <div id="weeklyFileNamePreview"></div>
                     </div>
-                    <button type="button" onclick="window.generateWeeklyPrint()" class="w-full bg-slate-900 hover:bg-slate-700 text-white py-4 rounded-lg font-bold flex items-center justify-center gap-2 transition"><i data-lucide="printer" class="w-4 h-4"></i> 生成並列印</button>
+                    <button type="button" onclick="window.generateWeeklyPrint()" class="w-full bg-blue-600 hover:bg-blue-500 text-white py-4 rounded-2xl font-black shadow-xl flex items-center justify-center gap-2 transition"><i data-lucide="printer" class="w-4 h-4"></i> 生成並列印</button>
                     
                     <div class="border-t pt-4">
-                        <div class="text-xs font-bold text-slate-500 mb-2 flex items-center justify-between">
+                        <div class="text-xs font-black text-slate-500 mb-2 flex items-center justify-between">
                             <span>已存檔週期班表紀錄</span>
                             <span>${savedEntries.length} 筆</span>
                         </div>
@@ -1304,7 +1390,7 @@
             const btn = document.getElementById('btnCloseWeekly');
             if (btn) {
                 btn.disabled = true;
-                btn.innerHTML = `<span class="text-xs font-bold">存檔中...</span>`;
+                btn.innerHTML = `<span class="text-xs font-black">存檔中...</span>`;
             }
             try {
                 await window.saveWeeklyScheduleData(true);
@@ -1569,6 +1655,7 @@
             if(!window.isAdmin && !!window.lockedMonths[`${window.currentYear}-${window.currentMonth + 1}`]) return;
             if(!window.schedule[ds]) window.schedule[ds] = {};
             window.pushToUndo();
+            window._popCell = { key: `${ds}|${m}`, at: performance.now() };
             if(window.selectedTool === "CLEAR") delete window.schedule[ds][m]; else window.schedule[ds][m] = window.selectedTool;
             await window.saveToFirebase(); window.render();
         };
@@ -1578,7 +1665,7 @@
         window.openLogin = () => {
             const box = document.getElementById('modalBox');
             box.style.maxWidth = "550px";
-            box.innerHTML = `<div class="p-8 text-center"><h3 class="text-xl font-bold text-slate-800">管理者驗證</h3><input type="password" id="pwdIn" class="w-full mt-6 bg-slate-50 border border-slate-200 rounded-lg py-5 text-center text-2xl font-bold outline-none" onkeydown="if(event.key==='Enter') window.verify()"><div class="grid grid-cols-2 gap-3 mt-8"><button type="button" onclick="window.closeModal()" class="py-4 font-bold text-slate-500 text-sm">取消</button><button type="button" onclick="window.verify()" class="bg-slate-900 text-white py-4 rounded-lg font-bold text-sm ">確認</button></div></div>`;
+            box.innerHTML = `<div class="p-8 text-center"><h3 class="text-xl font-black text-slate-800">管理者驗證</h3><input type="password" id="pwdIn" class="w-full mt-6 bg-slate-50 border border-slate-200 rounded-xl py-5 text-center text-2xl font-black outline-none" onkeydown="if(event.key==='Enter') window.verify()"><div class="grid grid-cols-2 gap-3 mt-8"><button type="button" onclick="window.closeModal()" class="py-4 font-bold text-slate-500 text-sm">取消</button><button type="button" onclick="window.verify()" class="bg-blue-600 text-white py-4 rounded-xl font-black text-sm transition-transform active:scale-95">確認</button></div></div>`;
             document.getElementById('modalOverlay').classList.remove('hidden');
             setTimeout(() => document.getElementById('pwdIn').focus(), 100);
         };
