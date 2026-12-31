@@ -1,0 +1,1624 @@
+<!DOCTYPE html>
+<html lang="zh-TW"><head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>手舞足道 - 中清行館排班系統</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/lucide@latest" crossorigin="anonymous"></script>
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getAuth, signInAnonymously, onAuthStateChanged, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { initializeFirestore, doc, setDoc, getDoc, onSnapshot, collection, deleteDoc } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+        const PASS_MASTER = "1016"; 
+        const firebaseConfig = {
+            apiKey: "AIzaSyAdjCBcgRvDyv3ApKBGfhDSRrjcDv23Mrw",
+            authDomain: "wrok-schedule.firebaseapp.com",
+            projectId: "wrok-schedule",
+            storageBucket: "wrok-schedule.firebasestorage.app",
+            messagingSenderId: "640239028584",
+            appId: "1:640239028584:web:adbfd3000029139cd5eedd"
+        };
+
+        const app = initializeApp(firebaseConfig);
+        const auth = getAuth(app);
+        // Force long-polling to solve "Could not reach Cloud Firestore backend" in sandboxed environments
+        const db = initializeFirestore(app, { experimentalForceLongPolling: true });
+        const PATH_APP = "shou-wu-zu-dao-main";
+
+        window.db = db; window.auth = auth; window.appId = PATH_APP; window.PASS_MASTER = PASS_MASTER;
+        window.fbDoc = doc; window.fbSetDoc = setDoc; window.fbGetDoc = getDoc; window.onSnapshot = onSnapshot;
+        window.fbCollection = collection; window.fbDeleteDoc = deleteDoc;
+        window.getRef = (c, id) => doc(db, 'artifacts', window.appId, 'public', 'data', c, id);
+
+        const now = new Date();
+        window.currentYear = now.getFullYear(); 
+        window.currentMonth = now.getMonth(); 
+        window.currentStore = "中清行館";
+        window.isAdmin = false; window.schedule = {}; window.staffGroups = []; window.lockedMonths = {}; 
+        window.selectedTool = "休"; window.requiredStaff = 14;
+        window.showOnlyOff = false; window.customTags = []; 
+        window.posMapping = {}; 
+        window.savedWeeklySchedules = {};
+        window.currentWeeklyPrintMeta = null;
+        window.currentSelectedColor = "#1e293b";
+        window.undoStack = []; window.redoStack = []; window.HOLIDAY_DB = {};
+        window.draggedMember = null;
+        window._syncedYears = [];
+        window._personnelLoaded = false; window._activeStaff = null;
+        
+        window.unsubs = [];
+
+        const initAuth = async () => {
+            try {
+                if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+                    try { await signInWithCustomToken(auth, __initial_auth_token); } catch { await signInAnonymously(auth); }
+                } else { await signInAnonymously(auth); }
+            } catch (err) { console.error("Auth Failed", err); }
+
+            onAuthStateChanged(auth, (user) => {
+                if (user) window.enterApp();
+            });
+        };
+        initAuth();
+
+        window.toDateKey = (date) => {
+            const y = date.getFullYear();
+            const m = String(date.getMonth() + 1).padStart(2, '0');
+            const d = String(date.getDate()).padStart(2, '0');
+            return `${y}-${m}-${d}`;
+        };
+    </script>
+
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&display=swap');
+        :root { --col-name: 90px; --col-shift: 34px; --col-day: 28px; }
+        * { box-sizing: border-box; }
+        body { font-family: 'Noto Sans TC', sans-serif; background-color: #f8fafc; color: #0f172a; font-size: 0.65rem; }
+        
+        .group-row-早 { background-color: #fffdf5 !important; }
+        .group-row-中, .group-row-晚 { background-color: #f7fff9 !important; }
+        .group-row-夜 { background-color: #fdfaff !important; }
+
+        .time-area-green { background-color: #dcfce7 !important; color: #166534 !important; }
+        .time-area-yellow { background-color: #fef9c3 !important; color: #854d0e !important; }
+        .time-area-blue { background-color: #dbeafe !important; color: #1e40af !important; }
+
+        .is-holiday-bg { background-color: #fff1f2 !important; }
+        .is-holiday-text { color: #f43f5e !important; font-weight: 900; }
+        .cell-off { background-color: #fb7185 !important; color: #ffffff !important; font-weight: 900; }
+        .cell-custom { color: #ffffff !important; font-weight: 900; }
+
+        .table-wrapper { background: white; border-radius: 10px; box-shadow: 0 1px 15px rgba(0,0,0,0.04); overflow: auto; border: 1px solid #eef2f6; position: relative; }
+        table { border-collapse: separate; border-spacing: 0; width: 100%; table-layout: fixed; }
+        th, td { border: 1px solid #f1f5f9; text-align: center !important; vertical-align: middle !important; height: 32px; position: relative; padding: 0 !important; }
+
+        .frame-b-name { position: sticky; left: 0; z-index: 50; border-right: 1px solid #e2e8f0; width: var(--col-name) !important; min-width: var(--col-name) !important; background-color: inherit; text-align: center; padding: 0 4px !important; }
+        .frame-a-shift { position: sticky; left: var(--col-name); z-index: 49; border-right: 2px solid #e2e8f0; width: var(--col-shift) !important; min-width: var(--col-shift) !important; background-color: inherit; font-weight: 900; text-align: center; }
+
+        thead .frame-b-name, thead .frame-a-shift { background: #f1f5f9 !important; color: #94a3b8; }
+
+        @keyframes alert-blink { 0%, 100% { opacity: 1; color: #f43f5e; } 50% { opacity: 0.3; color: transparent; } }
+        .animate-alert-blink { animation: alert-blink 0.8s infinite; font-weight: 900; }
+
+        @keyframes breath-ring { 0%, 100% { box-shadow: 0 0 0 0px rgba(239, 68, 68, 0); border-color: #e2e8f0; } 50% { box-shadow: 0 0 0 4px rgba(239, 68, 68, 0.4); border-color: #ef4444; } }
+        .animate-lock-breath-ring { animation: breath-ring 2s infinite; border: 2px solid #ef4444 !important; }
+        .locked-overlay { pointer-events: none; filter: grayscale(0.1); opacity: 0.95; }
+
+        .modal-overlay { position: fixed; inset: 0; background: rgba(15, 23, 42, 0.75); backdrop-filter: blur(8px); z-index: 10000; display: flex; align-items: center; justify-content: center; overflow-y: auto; padding: 8px; }
+        .modal-content { background: white; width: 95%; max-width: 550px; border-radius: 20px; box-shadow: 0 25px 50px -12px rgba(0,0,0,0.4); overflow: hidden; margin: auto; }
+        .stepper-btn { padding: 2px; border-radius: 4px; background: #f1f5f9; transition: all 0.2s; color: #64748b; }
+        
+        .vertical-holiday { writing-mode: vertical-rl; text-orientation: upright; font-size: 8px; line-height: 1.1; height: 45px; display: flex; align-items: center; justify-content: center; width: 100%; font-weight: 900; margin: 0 auto; transition: background 0.2s; }
+        
+        .staff-action-btn { opacity: 0; transition: opacity 0.2s; }
+        tr:hover .staff-action-btn { opacity: 1; }
+
+        .admin-btn { width: 100%; padding: 14px; margin-bottom: 8px; border-radius: 12px; display: flex; align-items: center; gap: 12px; font-weight: 700; background: #f8fafc; border: 1px solid #f1f5f9; text-align: left; font-size: 0.8rem; transition: all 0.2s; }
+        .admin-btn:hover { background: #f1f5f9; transform: translateX(4px); }
+
+        .text-red-marker { color: #ff0000 !important; font-weight: 900 !important; -webkit-print-color-adjust: exact !important; }
+
+        .weekly-card { width: calc(33.33% - 10px); border: 2px solid #000; border-radius: 6px; padding: 4px; margin-bottom: 8px; page-break-inside: avoid; background: #fff; color: black; display: flex; flex-direction: column; min-width: 250px; }
+        .weekly-card-header { border-bottom: 2px solid #000; padding-bottom: 2px; margin-bottom: 4px; text-align: center; }
+        .weekly-table { width: 100%; border-collapse: collapse; font-size: 9px; table-layout: fixed; }
+        .weekly-table th, .weekly-table td { border: 2px solid #000 !important; height: 22px; padding: 0px 2px !important; text-align: center; vertical-align: middle; color: black !important; overflow: hidden; word-break: break-all; }
+
+        @media print {
+            .no-print { display: none !important; }
+            body { padding: 0; background: white; margin: 0; }
+            .modal-overlay { position: absolute; inset: 0; background: white; z-index: 99999; display: block; overflow: visible; padding: 0; }
+            .modal-content { max-width: none; width: 100%; box-shadow: none; border-radius: 0; border: none; overflow: visible; }
+            .weekly-grid { display: flex !important; flex-wrap: wrap !important; gap: 6px !important; }
+            .weekly-card { width: calc(33.33% - 6px) !important; border: 2px solid black !important; }
+            .text-red-marker { color: #ff0000 !important; -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
+            @page { margin: 0.5cm; size: landscape; }
+        }
+
+        .no-scrollbar::-webkit-scrollbar { display: none; }
+    
+        /* ===== 主畫面 ===== */
+        :root { --col-name: 88px; --col-shift: 36px; --col-day: 40px; --col-off: 36px;
+            --ink: #1b1f24; --ink-2: #4c545e; --ink-3: #69717c; --line: #e4e6e9; --line-2: #c6cad0;
+            --page: #f6f7f8; --raised: #eef0f2; --red: #c81e3a; --red-bg: #fdecee; --ease: cubic-bezier(.22,1,.36,1); }
+        body { background: var(--page); color: var(--ink); line-height: 1.5; }
+        .print-preview-container, .weekly-grid { color: #0f172a; }
+        #app { max-width: 2200px; margin: 0 auto; padding: 16px; font-size: 14px; }
+        #app button { font-family: inherit; touch-action: manipulation; }
+        #app button:focus-visible, .modal-content button:focus-visible, #dialogBox button:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+        #app svg { width: 18px; height: 18px; stroke-width: 1.75; flex: none; }
+
+        .bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin-bottom: 12px; }
+        .bar h1 { font-size: 20px; font-weight: 700; line-height: 32px; margin: 0; }
+        .bar .push { margin-left: auto; }
+        .ctl { display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 36px; padding: 0 12px; border-radius: 8px; border: 1px solid var(--line); background: #fff; color: var(--ink-2); font-size: 14px; font-weight: 500; white-space: nowrap; transition: background-color .15s var(--ease), color .15s var(--ease); }
+        .ctl:hover { background: var(--raised); color: var(--ink); }
+        .ctl.icon { width: 36px; padding: 0; }
+        .ctl:disabled { opacity: .4; pointer-events: none; }
+        .ctl[aria-pressed="true"] { background: var(--ink); border-color: var(--ink); color: #fff; }
+        .ctl.main { background: var(--ink); border-color: var(--ink); color: #fff; }
+        .ctl.main:hover { background: #343a42; }
+        .ctl.is-locked { background: var(--red-bg); border-color: rgba(200,30,58,.35); color: var(--red); }
+        .month { display: flex; align-items: center; gap: 4px; }
+        #monthDisplay { min-width: 112px; text-align: center; font-size: 18px; font-weight: 700; font-variant-numeric: tabular-nums; }
+        .pair { display: flex; gap: 4px; }
+        .stat { display: flex; align-items: center; gap: 16px; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+        .stat span { display: inline-flex; align-items: center; gap: 4px; }
+        .stat b { font-weight: 700; color: var(--ink); min-width: 18px; text-align: center; }
+        .stat b.short { color: var(--red); }
+        .stat button { width: 24px; height: 24px; display: inline-grid; place-items: center; border-radius: 6px; background: var(--raised); color: var(--ink-2); }
+        .stat button svg { width: 14px !important; height: 14px !important; }
+
+        /* 標記列 */
+        .palette { background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: 12px; margin-bottom: 12px; }
+        #toolbar { display: flex; flex-wrap: wrap; gap: 8px 20px; }
+        .pgroup { display: flex; align-items: flex-start; gap: 8px; }
+        .pgroup > span { flex: none; font-size: 12px; line-height: 28px; color: var(--ink-3); }
+        .pgroup > div { display: flex; flex-wrap: wrap; gap: 4px; }
+        .chip { height: 28px; min-width: 40px; padding: 0 8px; border-radius: 6px; font-size: 13px; font-weight: 500; font-variant-numeric: tabular-nums; white-space: nowrap; }
+        .chip.clear { background: #fff; color: var(--ink-2); box-shadow: inset 0 0 0 1px var(--line-2); }
+        .chip.on { outline: 2px solid var(--ink); outline-offset: 2px; }
+        #paletteToggle { display: none; }
+
+        /* 班表 */
+        #tableContainer { border-radius: 12px; box-shadow: none; border: 1px solid var(--line); max-height: calc(100dvh - 32px); overscroll-behavior-x: contain; }
+        #mainTable { min-width: calc(var(--col-name) + var(--col-shift) + var(--col-off) + var(--col-day) * var(--days, 31)); font-variant-numeric: tabular-nums; }
+        #mainTable th, #mainTable td { height: 36px; border: 0; border-right: 1px solid var(--line); border-bottom: 1px solid var(--line); background: #fff; }
+        #mainTable thead { position: sticky; top: 0; z-index: 60; }
+        #mainTable thead th { background: #fff; font-weight: 500; color: var(--ink-2); font-size: 12px; }
+        #mainTable thead tr:nth-child(1) th.day { height: 20px; border-bottom: 0; cursor: pointer; vertical-align: bottom !important; }
+        #mainTable thead tr:nth-child(2) th { height: 20px; border-bottom: 0; }
+        #mainTable thead tr:nth-child(3) th { height: 32px; font-size: 14px; font-weight: 700; color: var(--ink); border-bottom: 1px solid var(--line-2); }
+        #mainTable thead th.corner { border-bottom: 1px solid var(--line-2); }
+        #mainTable thead th.red { background: var(--red-bg); color: var(--red); }
+        #mainTable .hol { writing-mode: vertical-rl; margin: 4px auto 0; font-size: 12px; line-height: 14px; font-weight: 700; white-space: nowrap; }
+        .today-dot { display: inline-grid; place-items: center; width: 26px; height: 26px; border-radius: 13px; background: var(--ink); color: #fff; }
+        #mainTable .c-name { position: sticky; left: 0; z-index: 50; font-size: 14px; font-weight: 500; }
+        #mainTable .c-shift { position: sticky; left: calc(var(--col-name) - 1px); z-index: 49; font-size: 13px; color: var(--ink-2); border-right-color: var(--line-2); }
+        #mainTable tr.gstart > td { border-top: 2px solid var(--line-2); }
+        #mainTable tbody td.cell { cursor: pointer; font-size: 12px; line-height: 13px; font-weight: 500; touch-action: manipulation; }
+        #mainTable tbody td.cell.empty.red { background: #fef7f8; }
+        #mainTable tbody td.cell.off { font-weight: 700; }
+        #mainTable tbody td.cell:hover { box-shadow: inset 0 0 0 2px var(--ink); }
+        #mainTable tbody tr:hover > .c-name { background: var(--raised); }
+        #mainTable .c-off { font-size: 13px; font-weight: 700; color: var(--ink); background: var(--page); }
+        #mainTable tfoot td { font-size: 13px; color: var(--ink-3); background: var(--page); }
+        #mainTable tfoot .c-name { font-size: 12px; color: var(--ink-2); }
+        #mainTable tfoot .c-shift { font-size: 12px; }
+        #mainTable tfoot td.full { color: var(--ink); font-weight: 700; }
+        #mainTable tfoot td.over { color: #fff; background: var(--red); font-weight: 700; }
+        #mainTable tfoot tr:first-child td { border-top: 2px solid var(--line-2); }
+        .namebtn { width: 100%; height: 35px; padding: 0 4px; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .addbtn { width: 28px; height: 28px; display: inline-grid; place-items: center; border-radius: 6px; color: var(--ink-3); }
+        .addbtn:hover { background: var(--raised); color: var(--ink); }
+        #mainTable tr.act > .c-name { z-index: 55; background: var(--raised); }
+        .acts { position: absolute; left: calc(100% + 4px); top: 0; height: 36px; display: flex; align-items: center; gap: 4px; padding: 0 4px; border-radius: 8px; background: var(--ink); box-shadow: 0 8px 24px rgba(0,0,0,.16); }
+        .acts button { display: inline-flex; align-items: center; gap: 4px; height: 28px; padding: 0 8px; border-radius: 6px; color: #fff; font-size: 13px; white-space: nowrap; }
+        .acts button:hover { background: rgba(255,255,255,.16); }
+        .acts svg { width: 16px !important; height: 16px !important; }
+        #tableContainer.is-locked #mainTable { pointer-events: none; }
+        #mainTable .blank { height: 160px; color: var(--ink-3); font-size: 14px; }
+
+        .notes { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-top: 12px; }
+        .note { background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: 16px; }
+        .note h2 { margin: 0 0 8px; font-size: 14px; font-weight: 700; color: var(--ink); }
+        .note div { min-height: 64px; font-size: 14px; line-height: 1.6; color: var(--ink-2); white-space: pre-line; outline: none; border-radius: 4px; overflow-wrap: anywhere; }
+        .note div:focus { box-shadow: 0 0 0 2px var(--ink); }
+        .foot { display: flex; align-items: center; justify-content: flex-end; gap: 16px; margin-top: 12px; min-height: 36px; font-size: 13px; color: var(--ink-3); font-variant-numeric: tabular-nums; }
+
+        /* 視窗 */
+        .modal-content button { white-space: nowrap; flex-shrink: 0; }
+        .modal-content input { min-width: 0; }
+        .modal-overlay { background: rgba(27,31,36,.55); backdrop-filter: none; font-size: 14px; }
+        .modal-content { border-radius: 16px; box-shadow: 0 8px 32px rgba(0,0,0,.18); }
+        .modal-head { display: flex; align-items: center; justify-content: space-between; min-height: 56px; padding: 0 16px 0 24px; border-bottom: 1px solid var(--line); background: #fff; color: var(--ink); font-size: 16px; }
+        .modal-head .text-xs, .modal-head .text-sm { font-size: 16px; }
+        .modal-head button.text-xs, .modal-head button .text-xs, .modal-head .bg-slate-900 { font-size: 13px; color: #fff; }
+        .modal-head button { min-width: 36px; min-height: 36px; display: inline-flex; align-items: center; justify-content: center; border-radius: 8px; }
+        .modal-head button:hover { background-color: var(--raised); }
+        .modal-head .bg-slate-900:hover { background-color: #343a42; }
+        .admin-btn { padding: 0 16px; height: 48px; margin-bottom: 4px; border-radius: 8px; background: #fff; border: 1px solid var(--line); font-size: 15px; font-weight: 500; transition: background-color .15s var(--ease); }
+        .admin-btn:hover { background: var(--raised); transform: none; }
+        .seg { display: inline-flex; padding: 4px; gap: 4px; border-radius: 10px; background: var(--raised); }
+        .seg button { height: 32px; padding: 0 16px; border-radius: 6px; font-size: 14px; color: var(--ink-2); }
+        .seg button[aria-pressed="true"] { background: #fff; color: var(--ink); font-weight: 700; box-shadow: 0 1px 2px rgba(0,0,0,.08); }
+
+        @media (max-width: 767px) {
+            :root { --col-name: 68px; --col-shift: 32px; }
+            #app { padding: 12px 12px 88px; }
+            .bar { gap: 8px; }
+            .bar h1 { width: 100%; font-size: 18px; line-height: 24px; }
+            .stat { order: 5; width: 100%; justify-content: flex-start; height: 28px; }
+            .month { margin-right: auto; }
+            #monthDisplay { min-width: 96px; font-size: 16px; }
+            .ctl { height: 40px; } .ctl.icon { width: 40px; }
+            .bar .push { margin-left: 0; }
+            #tableContainer { max-height: calc(100dvh - 96px); }
+            #mainTable th, #mainTable td { height: 40px; } .namebtn { height: 39px; } .acts { height: 40px; }
+            .notes { grid-template-columns: 1fr; }
+            .foot { justify-content: space-between; }
+            .palette { position: fixed; left: 0; right: 0; bottom: 0; z-index: 900; margin: 0; padding: 8px 12px calc(8px + env(safe-area-inset-bottom)); border-radius: 16px 16px 0 0; border-width: 1px 0 0; box-shadow: 0 -8px 24px rgba(0,0,0,.08); }
+            #paletteToggle { display: flex; align-items: center; width: 100%; height: 48px; gap: 12px; font-size: 14px; color: var(--ink-2); }
+            #paletteToggle .chip { display: inline-grid; place-items: center; }
+            #paletteToggle svg { margin-left: auto; }
+            .palette.open #paletteToggle svg { transform: rotate(180deg); }
+            #toolbar { display: none; }
+            .palette.open #toolbar { display: flex; flex-direction: column; flex-wrap: nowrap; gap: 12px; max-height: 60dvh; overflow-y: auto; padding: 8px 4px 12px; }
+            .pgroup { flex-direction: column; gap: 4px; }
+            .pgroup > span { line-height: 20px; }
+            .pgroup > div { gap: 8px; }
+            #toolbar .chip { height: 40px; min-width: 56px; font-size: 15px; border-radius: 8px; }
+        }
+        @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
+        @media print { .modal-overlay { font-size: 0.65rem; } }
+    </style>
+</head>
+<body>
+
+    <div id="landingPage" style="display: none;"></div>
+
+    <div id="app">
+        <header class="no-print">
+            <div class="bar">
+                <h1>中清行館排班系統</h1>
+                <div class="month">
+                    <button type="button" class="ctl icon" onclick="window.changeMonth(-1)" aria-label="上個月" title="上個月"><i data-lucide="chevron-left"></i></button>
+                    <span id="monthDisplay"></span>
+                    <button type="button" class="ctl icon" onclick="window.changeMonth(1)" aria-label="下個月" title="下個月"><i data-lucide="chevron-right"></i></button>
+                </div>
+                <button type="button" id="lockStatusBtn" class="ctl" onclick="window.handleLockClick()"><span id="lockIcon"></span><span id="lockText">開放中</span></button>
+                <div id="staffStat" class="stat"></div>
+                <div class="pair push">
+                    <button type="button" id="undoBtn" class="ctl icon" onclick="window.undo()" aria-label="復原" title="復原" disabled><i data-lucide="undo-2"></i></button>
+                    <button type="button" id="redoBtn" class="ctl icon" onclick="window.redo()" aria-label="重做" title="重做" disabled><i data-lucide="redo-2"></i></button>
+                </div>
+                <button type="button" id="viewToggleBtn" class="ctl" onclick="window.toggleView()" aria-pressed="false" title="只顯示休假">只看休假</button>
+                <button type="button" id="loginTrigger" class="ctl main" onclick="window.handleLoginBtnClick()"><span id="loginLabel">管理</span></button>
+            </div>
+            <div class="palette" id="palette">
+                <div id="toolbar"></div>
+                <button type="button" id="paletteToggle" onclick="window.togglePalette()" aria-expanded="false"></button>
+            </div>
+        </header>
+
+        <div id="tableContainer" class="table-wrapper">
+            <table id="mainTable">
+                <colgroup id="mainColgroup"></colgroup>
+                <thead id="tableHead"></thead>
+                <tbody id="tableBody"><tr><td class="blank">載入中</td></tr></tbody>
+                <tfoot id="tableFoot"></tfoot>
+            </table>
+        </div>
+
+        <div class="notes no-print">
+            <section class="note"><h2>一般記事</h2><div id="noteGeneral" contenteditable="true" role="textbox" aria-multiline="true" aria-label="一般記事" onblur="window.saveNotes('general')"></div></section>
+            <section class="note"><h2>員工記事</h2><div id="noteStaff" contenteditable="true" role="textbox" aria-multiline="true" aria-label="員工記事" onblur="window.saveNotes('staff')"></div></section>
+            <section class="note"><h2>主管記事</h2><div id="noteAdmin" contenteditable="true" role="textbox" aria-multiline="true" aria-label="主管記事" onblur="window.saveNotes('admin')"></div></section>
+        </div>
+
+        <footer id="adminStatusBar" class="foot no-print">
+            <span id="statusLabel">連線中</span>
+            <span id="syncTime"></span>
+            <button type="button" id="quickLogoutBtn" class="ctl hidden" onclick="window.logout()">登出</button>
+        </footer>
+    </div>
+
+    <!-- 移除背景點擊關閉視窗功能，防止操作誤觸 -->
+    <div id="modalOverlay" class="modal-overlay hidden">
+        <div id="modalBox" class="modal-content" onclick="event.stopPropagation()"></div>
+    </div>
+
+    <!-- 自定義系統對話框 -->
+    <div id="dialogOverlay" class="fixed inset-0 bg-slate-900/60 z-[10005] hidden flex items-center justify-center opacity-0 transition-opacity duration-200">
+        <div id="dialogBox" class="bg-white w-11/12 max-w-sm rounded-2xl shadow-xl p-6 transform scale-95 transition-transform duration-200"></div>
+    </div>
+
+    <script>
+        const PRESET_COLORS = ["#1e293b", "#ef4444", "#f59e0b", "#10b981", "#3b82f6", "#8b5cf6", "#ec4899", "#64748b"];
+
+        // 統一休假計算標籤清單（包含：休、排休、特、補、例假、休息日、國訂假日、國定假日）
+        const OFF_DAY_TAGS = ['休', '排休', '特', '補', '例假', '休息日', '國訂假日', '國定假日'];
+        window.isOffDayTag = (val) => {
+            if (!val) return false;
+            return OFF_DAY_TAGS.includes(String(val).trim());
+        };
+
+        // 依顏色色系（PRESET_COLORS 順序）與文字名稱排序自定義標籤
+        window.sortCustomTagsByColor = (tags) => {
+            const getColorRank = (c) => {
+                const idx = PRESET_COLORS.indexOf((c || "").toLowerCase());
+                return idx === -1 ? 999 : idx;
+            };
+            return [...tags].sort((a, b) => {
+                const rA = getColorRank(a.color);
+                const rB = getColorRank(b.color);
+                if (rA !== rB) return rA - rB;
+                const cCmp = (a.color || "").localeCompare(b.color || "");
+                if (cCmp !== 0) return cCmp;
+                return (a.text || "").localeCompare(b.text || "", "zh-TW");
+            });
+        };
+
+        // 本機備援存取輔助
+        window.getLocalWeeklyKey = () => `weekly_schedules_${window.currentStore || '中清行館'}`;
+        window.loadLocalWeeklySchedules = () => {
+            try {
+                return JSON.parse(localStorage.getItem(window.getLocalWeeklyKey()) || '{}');
+            } catch (e) {
+                return {};
+            }
+        };
+        window.saveLocalWeeklySchedules = (map) => {
+            try {
+                localStorage.setItem(window.getLocalWeeklyKey(), JSON.stringify(map));
+            } catch (e) {
+                console.warn("Local storage save warning:", e);
+            }
+        };
+
+        // 系統級自定義對話框控制器
+        window.showDialog = (contentHTML, onReady) => {
+            return new Promise(resolve => {
+                const overlay = document.getElementById('dialogOverlay');
+                const box = document.getElementById('dialogBox');
+                box.innerHTML = contentHTML;
+                overlay.classList.remove('hidden');
+                void overlay.offsetWidth;
+                overlay.classList.remove('opacity-0');
+                box.classList.remove('scale-95');
+                if(window.lucide) lucide.createIcons();
+
+                const close = (val) => {
+                    overlay.classList.add('opacity-0');
+                    box.classList.add('scale-95');
+                    setTimeout(() => {
+                        overlay.classList.add('hidden');
+                        resolve(val);
+                    }, 200);
+                };
+                if (onReady) onReady(close);
+            });
+        };
+
+        window.customAlert = (message, type = 'info') => {
+            let icon = type === 'error' ? '<i data-lucide="alert-circle" class="text-rose-500 w-12 h-12 mx-auto mb-4"></i>' :
+                       (type === 'success' ? '<i data-lucide="check-circle-2" class="text-emerald-500 w-12 h-12 mx-auto mb-4"></i>' :
+                       '<i data-lucide="info" class="text-blue-500 w-12 h-12 mx-auto mb-4"></i>');
+            return window.showDialog(`
+                <div class="text-center pb-2">
+                    ${icon}
+                    <h3 class="text-base font-bold text-slate-800 mb-6 whitespace-pre-line leading-relaxed">${message}</h3>
+                    <button type="button" id="diaBtn" class="w-full bg-slate-900 text-white font-bold py-3.5 rounded-lg hover:bg-slate-800 ">確定</button>
+                </div>
+            `, (close) => {
+                const btn = document.getElementById('diaBtn');
+                btn.onclick = () => close();
+                setTimeout(() => btn.focus(), 50);
+            });
+        };
+
+        window.customConfirm = (message) => {
+            return window.showDialog(`
+                <div class="text-center pb-2">
+                    <i data-lucide="help-circle" class="text-amber-500 w-12 h-12 mx-auto mb-4"></i>
+                    <h3 class="text-base font-bold text-slate-800 mb-6 whitespace-pre-line leading-relaxed">${message}</h3>
+                    <div class="grid grid-cols-2 gap-3">
+                        <button type="button" id="diaBtnCancel" class="w-full bg-slate-100 text-slate-500 font-bold py-3.5 rounded-lg hover:bg-slate-200 transition-colors">取消</button>
+                        <button type="button" id="diaBtnOk" class="w-full bg-slate-900 text-white font-bold py-3.5 rounded-lg hover:bg-slate-800 ">確定</button>
+                    </div>
+                </div>
+            `, (close) => {
+                document.getElementById('diaBtnCancel').onclick = () => close(false);
+                const okBtn = document.getElementById('diaBtnOk');
+                okBtn.onclick = () => close(true);
+                setTimeout(() => okBtn.focus(), 50);
+            });
+        };
+
+        window.customPrompt = (message, defaultVal = "", type = "text") => {
+            return window.showDialog(`
+                <div class="text-center pb-2">
+                    <h3 class="text-base font-bold text-slate-800 mb-4 whitespace-pre-line leading-relaxed">${message}</h3>
+                    <input type="${type}" id="diaInput" value="${defaultVal}" class="w-full bg-slate-50 border-2 border-slate-200 rounded-lg px-4 py-3.5 mb-6 text-center font-bold outline-none focus:border-blue-500 focus:bg-white transition-all text-lg" autocomplete="off">
+                    <div class="grid grid-cols-2 gap-3">
+                        <button type="button" id="diaBtnCancel" class="w-full bg-slate-100 text-slate-500 font-bold py-3.5 rounded-lg hover:bg-slate-200 transition-colors">取消</button>
+                        <button type="button" id="diaBtnOk" class="w-full bg-slate-900 text-white font-bold py-3.5 rounded-lg hover:bg-slate-800 ">確認</button>
+                    </div>
+                </div>
+            `, (close) => {
+                const input = document.getElementById('diaInput');
+                const submit = () => close(input.value);
+                document.getElementById('diaBtnCancel').onclick = () => close(null);
+                document.getElementById('diaBtnOk').onclick = submit;
+                input.onkeydown = (e) => { if(e.key === 'Enter') submit(); };
+                setTimeout(() => { input.focus(); input.select(); }, 50);
+            });
+        };
+
+        window.getTimeAreaClass = (val) => {
+            if (val === "0800-1530") return "time-area-green";
+            if (val === "1630-1830") return "time-area-yellow";
+            if (val === "1930-2350") return "time-area-blue";
+            return "";
+        };
+
+        window.pushToUndo = () => {
+            window.undoStack.push(JSON.stringify(window.schedule));
+            if (window.undoStack.length > 50) window.undoStack.shift();
+            window.redoStack = []; window.updateHistoryButtons();
+        };
+
+        window.undo = async () => {
+            if (window.undoStack.length === 0) return;
+            window.redoStack.push(JSON.stringify(window.schedule));
+            window.schedule = JSON.parse(window.undoStack.pop());
+            await window.saveToFirebase(); window.render(); window.updateHistoryButtons();
+        };
+
+        window.redo = async () => {
+            if (window.redoStack.length === 0) return;
+            window.undoStack.push(JSON.stringify(window.schedule));
+            window.schedule = JSON.parse(window.redoStack.pop());
+            await window.saveToFirebase(); window.render(); window.updateHistoryButtons();
+        };
+
+        window.updateHistoryButtons = () => {
+            const u = document.getElementById('undoBtn');
+            const r = document.getElementById('redoBtn');
+            if(u) u.disabled = window.undoStack.length === 0;
+            if(r) r.disabled = window.redoStack.length === 0;
+        };
+
+        window.toggleView = () => {
+            window.showOnlyOff = !window.showOnlyOff;
+            const btn = document.getElementById('viewToggleBtn');
+            btn.setAttribute('aria-pressed', window.showOnlyOff);
+            window.render(); lucide.createIcons();
+        };
+
+        window.enterApp = async () => {
+            document.getElementById('landingPage').style.display = 'none';
+            document.getElementById('app').classList.remove('hidden');
+            window.savedWeeklySchedules = window.loadLocalWeeklySchedules();
+            window.render(); await window.loadData();
+        };
+        
+        window.syncGovernmentHolidays = async (year) => {
+            if (window._syncedYears.includes(year)) return;
+            try {
+                const res = await fetch(`https://cdn.jsdelivr.net/gh/ruyut/TaiwanCalendar/data/${year}.json`);
+                if (!res.ok) return;
+                const data = await res.json();
+                let updated = false;
+                let tempDB = { ...window.HOLIDAY_DB };
+
+                data.forEach(day => {
+                    if (day.isHoliday && day.description) {
+                        const ds = `${day.date.substring(0,4)}-${day.date.substring(4,6)}-${day.date.substring(6,8)}`;
+                        if (!tempDB[ds]) {
+                            tempDB[ds] = { n: day.description, r: true };
+                            updated = true;
+                        } else if (tempDB[ds].n === "") {
+                            tempDB[ds].n = day.description;
+                            tempDB[ds].r = true;
+                            updated = true;
+                        }
+                    }
+                });
+
+                window._syncedYears.push(year);
+                if (updated && window.auth?.currentUser) {
+                    window.HOLIDAY_DB = tempDB;
+                    await window.fbSetDoc(window.getRef('holiday_config', `current_${window.currentStore}`), { data: window.HOLIDAY_DB }, { merge: true });
+                }
+            } catch(e) { console.warn("Holiday Sync Issue:", e); }
+        };
+
+        window.loadData = async () => {
+            if (!window.auth?.currentUser) return;
+            
+            const mYear = window.currentYear;
+            const mMonth = window.currentMonth;
+            const mKey = `${mYear}-${mMonth + 1}`;
+            const errorFn = (err) => console.error("Firebase Error:", err);
+
+            if (window.unsubs) { window.unsubs.forEach(un => un()); window.unsubs = []; }
+
+            const unsubSchedule = window.onSnapshot(window.getRef('main_schedule', `current_${window.currentStore}`), s => { 
+                window.schedule = s.data()?.schedule || {}; window.render(); 
+            }, errorFn);
+            window.unsubs.push(unsubSchedule);
+
+            const unsubPersonnel = window.onSnapshot(window.getRef('personnel_config', `${mKey}_${window.currentStore}`), s => { 
+                if(s.exists()){ 
+                    window.staffGroups = s.data()?.staffGroups || []; 
+                    window.requiredStaff = s.data()?.requiredStaffCount || 14; 
+                } else {
+                    window.staffGroups = [];
+                }
+                window._personnelLoaded = true;
+                window.render();
+                window.scrollToToday();
+            }, errorFn);
+            window.unsubs.push(unsubPersonnel);
+
+            let isHolidayFirstLoad = true;
+            const unsubHoliday = window.onSnapshot(window.getRef('holiday_config', `current_${window.currentStore}`), s => { 
+                if(s.exists()) { 
+                    window.HOLIDAY_DB = s.data().data || {}; 
+                } else {
+                    window.HOLIDAY_DB = {};
+                }
+                window.render(); 
+                if (isHolidayFirstLoad) {
+                    isHolidayFirstLoad = false;
+                    window.syncGovernmentHolidays(window.currentYear);
+                }
+            }, errorFn);
+            window.unsubs.push(unsubHoliday);
+
+            const unsubLock = window.onSnapshot(window.getRef('lock_state', 'current'), s => { 
+                window.lockedMonths = s.data()?.data || {}; window.render(); 
+            }, errorFn);
+            window.unsubs.push(unsubLock);
+
+            const unsubNotes = window.onSnapshot(window.getRef('footer_notes', `current_${window.currentStore}`), s => { 
+                if(s.exists()) {
+                    const data = s.data();
+                    const keys = ['general', 'staff', 'admin'];
+                    const ids = ['noteGeneral', 'noteStaff', 'noteAdmin'];
+                    ids.forEach((id, i) => {
+                        const el = document.getElementById(id);
+                        if (el && document.activeElement !== el) el.innerText = data[keys[i]] || "";
+                    });
+                }
+            }, errorFn);
+            window.unsubs.push(unsubNotes);
+
+            const unsubTags = window.onSnapshot(window.getRef('custom_tags', 'current'), s => { 
+                window.customTags = s.data()?.tags || []; 
+                window.renderToolbar(); 
+                window.render(); 
+            }, errorFn);
+            window.unsubs.push(unsubTags);
+
+            const unsubPos = window.onSnapshot(window.getRef('pos_mapping', 'current'), s => {
+                window.posMapping = s.data()?.mapping || {};
+            }, errorFn);
+            window.unsubs.push(unsubPos);
+
+            try {
+                const unsubWeekly = window.onSnapshot(window.fbCollection(window.db, 'artifacts', window.appId, 'public', 'data', 'weekly_schedules'), snap => {
+                    const merged = { ...window.loadLocalWeeklySchedules() };
+                    snap.forEach(d => {
+                        const data = d.data();
+                        if (!data.store || data.store === window.currentStore) {
+                            const key = data.fileName || d.id;
+                            merged[key] = { docId: d.id, ...data };
+                        }
+                    });
+                    window.savedWeeklySchedules = merged;
+                    window.saveLocalWeeklySchedules(merged);
+                }, errorFn);
+                window.unsubs.push(unsubWeekly);
+            } catch (e) {
+                console.warn("Weekly snapshot listener fallback to local:", e);
+            }
+        };
+
+        window.saveToFirebase = async () => {
+            if (!window.auth?.currentUser || Object.keys(window.schedule).length === 0) return;
+            await window.fbSetDoc(window.getRef('main_schedule', `current_${window.currentStore}`), { schedule: window.schedule });
+            document.getElementById('syncTime').innerText = `已儲存 ${new Date().toLocaleTimeString()}`;
+        };
+
+        window.savePersonnel = async () => {
+            if (!window.auth?.currentUser) return;
+            const mKey = `${window.currentYear}-${window.currentMonth + 1}`;
+            await window.fbSetDoc(window.getRef('personnel_config', `${mKey}_${window.currentStore}`), { 
+                staffGroups: window.staffGroups, 
+                requiredStaffCount: window.requiredStaff 
+            });
+        };
+
+        window.adjReq = async (v) => {
+            if(!window.isAdmin) return;
+            window.requiredStaff = Math.max(1, window.requiredStaff + v);
+            await window.savePersonnel();
+            window.render();
+        };
+
+        window.handleMainHolidayClick = async (ds) => {
+            if(!window.isAdmin) return;
+            const current = window.HOLIDAY_DB[ds] || { n: "", r: false };
+            const box = document.getElementById('modalBox');
+            box.style.maxWidth = "400px";
+            
+            const sortedTags = window.sortCustomTagsByColor(window.customTags);
+            let tagsHtml = sortedTags.map(t => `<button type="button" onclick="window.applyHolidayTag('${ds}', '${t.text}')" class="p-2.5 bg-slate-50 border rounded-xl font-bold text-xs hover:bg-slate-100 text-slate-700 flex items-center justify-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full flex-shrink-0" style="background-color:${t.color}"></span><span>${t.text}</span></button>`).join('');
+            
+            box.innerHTML = `
+                <div class="bg-slate-800 p-4 flex items-center justify-between text-white"><div class="font-black text-sm">點選標記貼上</div><button type="button" onclick="window.closeModal()"><i data-lucide="x"></i></button></div>
+                <div class="p-6 space-y-4">
+                    <div class="grid grid-cols-3 gap-2">${tagsHtml || '<p class="col-span-3 text-center py-4 text-slate-300">無標記可選</p>'}</div>
+                    <div class="flex gap-2">
+                        <input type="text" id="manualHoliday" placeholder="或手動輸入" class="flex-1 bg-slate-50 border p-3 rounded-xl text-xs font-bold" value="${current.n}">
+                        <button type="button" onclick="window.applyHolidayTag('${ds}', document.getElementById('manualHoliday').value)" class="bg-slate-900 text-white px-4 rounded-xl font-bold text-xs">貼上</button>
+                    </div>
+                    <div class="flex gap-2 pt-2 border-t">
+                        <button type="button" onclick="window.toggleHolidayRed('${ds}')" class="flex-1 py-3 border border-rose-200 text-rose-500 rounded-xl font-bold text-xs">切換紅字標記</button>
+                        <button type="button" onclick="window.applyHolidayTag('${ds}', '')" class="flex-1 py-3 bg-slate-100 text-slate-500 rounded-xl font-bold text-xs">清除標記</button>
+                    </div>
+                </div>`;
+            document.getElementById('modalOverlay').classList.remove('hidden');
+            lucide.createIcons();
+        };
+
+        window.applyHolidayTag = async (ds, text) => {
+            const current = window.HOLIDAY_DB[ds] || { n: "", r: false };
+            window.HOLIDAY_DB[ds] = { ...current, n: text };
+            await window.fbSetDoc(window.getRef('holiday_config', `current_${window.currentStore}`), { data: window.HOLIDAY_DB });
+            window.closeModal(); window.render();
+        };
+
+        window.toggleHolidayRed = async (ds) => {
+            const current = window.HOLIDAY_DB[ds] || { n: "", r: false };
+            window.HOLIDAY_DB[ds] = { ...current, r: !current.r };
+            await window.fbSetDoc(window.getRef('holiday_config', `current_${window.currentStore}`), { data: window.HOLIDAY_DB });
+            window.closeModal(); window.render();
+        };
+
+        // ===== 班別顏色：上班用淺底深字，休假用實心色（可在管理選單切換成鮮豔） =====
+        try { window.vividCells = localStorage.getItem('schedule_cell_style') === 'vivid'; } catch { window.vividCells = false; }
+        window.setCellStyle = (vivid) => {
+            window.vividCells = vivid;
+            try { localStorage.setItem('schedule_cell_style', vivid ? 'vivid' : 'soft'); } catch {}
+            window.render(); window.renderToolbar(); window.renderAdminTools();
+        };
+        const hexToRgb = (h) => { const m = /^#?([0-9a-f]{6})$/i.exec(h || ""); return m ? [0, 2, 4].map(i => parseInt(m[1].substr(i, 2), 16)) : [100, 116, 139]; };
+        const mixRgb = (a, b, t) => a.map((v, i) => Math.round(v * t + b[i] * (1 - t)));
+        const lumOf = (c) => { const f = c.map(v => { v /= 255; return v <= .03928 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4; }); return .2126 * f[0] + .7152 * f[1] + .0722 * f[2]; };
+        const contrastOf = (a, b) => { const x = lumOf(a), y = lumOf(b); return (Math.max(x, y) + .05) / (Math.min(x, y) + .05); };
+        const darkenUntil = (c, bg, min) => { let t = 1, out = c; while (contrastOf(out, bg) < min && t > .2) { t -= .04; out = mixRgb(c, [20, 24, 30], t); } return out; };
+        const colorCache = {};
+        window.tagStyle = (text) => {
+            if (!text) return "";
+            const off = window.isOffDayTag(text);
+            const custom = window.customTags.find(t => t.text === text);
+            const area = { "0800-1530": "#22c55e", "1630-1830": "#eab308", "1930-2350": "#3b82f6" }[text];
+            const hex = custom ? custom.color :  (text === '休' || text === '排休') ? (window.vividCells ? "#fb7185" : "#d92550") : off ? "#64748b" : area;
+            if (!hex) return "";
+            const key = `${hex}|${off}|${window.vividCells}`;
+            if (colorCache[key]) return colorCache[key];
+            const c = hexToRgb(hex), white = [255, 255, 255];
+            if (window.vividCells) return colorCache[key] = `background-color:${hex};color:#fff`;
+            if (off) return colorCache[key] = `background-color:rgb(${darkenUntil(c, white, 4.5)});color:#fff`;
+            const bg = mixRgb(c, white, .15);
+            return colorCache[key] = `background-color:rgb(${bg});color:rgb(${darkenUntil(c, bg, 5.5)})`;
+        };
+
+        window.toggleStaffActions = (name) => { window._activeStaff = window._activeStaff === name ? null : name; window.render(); };
+        document.addEventListener('click', (e) => {
+            if (window._activeStaff && !e.target.closest('.c-name, #modalOverlay, #dialogOverlay')) { window._activeStaff = null; window.render(); }
+        }, true);
+
+        // 開啟本月時，若畫面放不下整個月，捲到今天
+        window.scrollToToday = () => {
+            const key = `${window.currentYear}-${window.currentMonth}`;
+            if (window._scrolledFor === key) return;
+            const box = document.getElementById('tableContainer');
+            const th = box.querySelector('th.today');
+            if (!th || !window.staffGroups.length) return;
+            window._scrolledFor = key;
+            const frozen = box.querySelector('th.c-name').offsetWidth + box.querySelector('th.c-shift').offsetWidth;
+            box.scrollLeft = th.offsetLeft - frozen - th.offsetWidth;
+        };
+
+        window.render = () => {
+            const days = new Date(window.currentYear, window.currentMonth + 1, 0).getDate();
+            const isLocked = !!window.lockedMonths[`${window.currentYear}-${window.currentMonth + 1}`];
+            const todayKey = window.toDateKey(new Date());
+            const $ = (id) => document.getElementById(id);
+
+            $('monthDisplay').innerText = `${window.currentYear} / ${String(window.currentMonth + 1).padStart(2,'0')}`;
+            $('lockIcon').innerHTML = `<i data-lucide="${isLocked ? 'lock' : 'lock-open'}"></i>`;
+            $('lockText').innerText = isLocked ? "已鎖定" : "開放中";
+            $('lockStatusBtn').classList.toggle('is-locked', isLocked);
+            $('tableContainer').classList.toggle('is-locked', isLocked);
+            $('statusLabel').innerText = window.isAdmin ? "管理模式" : "已連線";
+            $('quickLogoutBtn').classList.toggle('hidden', !window.isAdmin);
+            $('loginLabel').innerText = window.isAdmin ? "管理選單" : "管理";
+
+            const visibleOf = (g) => g.members.filter(m => !(g.hiddenMembers || []).includes(m));
+            const totalStaff = window.staffGroups.reduce((acc, g) => acc + visibleOf(g).length, 0);
+            const gap = window.requiredStaff - totalStaff;
+            const step = (v, icon, label) => window.isAdmin ? `<button type="button" onclick="window.adjReq(${v})" aria-label="${label}" title="${label}"><i data-lucide="${icon}"></i></button>` : '';
+            $('staffStat').innerHTML = `<span>應有 ${step(-1, 'minus', '應有人數減一')}<b>${window.requiredStaff}</b>${step(1, 'plus', '應有人數加一')}</span><span>現有 <b>${totalStaff}</b></span><span>缺額 <b class="${gap > 0 ? 'short' : ''}">${gap}</b></span>`;
+
+            $('mainTable').style.setProperty('--days', days);
+            $('mainColgroup').innerHTML = `<col style="width: var(--col-name);"><col style="width: var(--col-shift);">` + `<col>`.repeat(days) + `<col style="width: var(--col-off);">`;
+
+            const dayInfo = [];
+            for (let d = 1; d <= days; d++) {
+                const date = new Date(window.currentYear, window.currentMonth, d);
+                const ds = window.toDateKey(date);
+                const h = window.HOLIDAY_DB[ds] || { n: "", r: false };
+                const wd = date.getDay();
+                dayInfo.push({ d, ds, name: h.n || "", wd, red: h.r || wd === 0 || wd === 6, today: ds === todayKey });
+            }
+            const cls = (x) => `day${x.red ? ' red' : ''}${x.today ? ' today' : ''}`;
+            const click = (x) => window.isAdmin ? ` onclick="window.handleMainHolidayClick('${x.ds}')" title="${x.name || '設定假日標記'}"` : (x.name ? ` title="${x.name}"` : '');
+            $('tableHead').innerHTML =
+                `<tr><th rowspan="3" class="c-name corner">姓名</th><th rowspan="3" class="c-shift corner">班</th>` +
+                dayInfo.map(x => `<th class="${cls(x)}"${click(x)}>${x.name ? `<div class="hol">${x.name.length > 7 ? x.name.substring(0, 6) + '…' : x.name}</div>` : ''}</th>`).join('') +
+                `<th rowspan="3" class="corner">休</th></tr>` +
+                `<tr>` + dayInfo.map(x => `<th class="${cls(x)}"${click(x)}>${"日一二三四五六"[x.wd]}</th>`).join('') + `</tr>` +
+                `<tr>` + dayInfo.map(x => `<th class="${cls(x)}"${click(x)}>${x.today ? `<span class="today-dot">${x.d}</span>` : x.d}</th>`).join('') + `</tr>`;
+
+            let bHtml = "";
+            window.staffGroups.forEach((g, gi) => {
+                const gType = g.group.substring(0,1);
+                const members = visibleOf(g);
+                const add = window.isAdmin ? `<button type="button" class="addbtn no-print" onclick="window.addStaff(${gi})" aria-label="新增${gType}班人員" title="新增${gType}班人員"><i data-lucide="plus"></i></button>` : '';
+
+                members.forEach((m, mi) => {
+                    const active = window.isAdmin && window._activeStaff === m;
+                    let offCount = 0;
+                    bHtml += `<tr class="${mi === 0 ? 'gstart' : ''}${active ? ' act' : ''}"><td class="c-name">` +
+                        (window.isAdmin ? `<button type="button" class="namebtn" onclick="window.toggleStaffActions('${m}')" aria-expanded="${active}" title="調整 ${m}">${m}</button>` : `<span>${m}</span>`) +
+                        (active ? `<div class="acts no-print">
+                            <button type="button" onclick="window.moveStaff(${gi}, ${mi}, -1)" aria-label="上移" title="上移"><i data-lucide="chevron-up"></i></button>
+                            <button type="button" onclick="window.moveStaff(${gi}, ${mi}, 1)" aria-label="下移" title="下移"><i data-lucide="chevron-down"></i></button>
+                            <button type="button" onclick="window.renameStaff(${gi}, ${mi})">改名</button>
+                            <button type="button" onclick="window.removeStaff(${gi}, ${mi})">隱藏</button>
+                        </div>` : '') + `</td>`;
+                    if (mi === 0) bHtml += `<td rowspan="${members.length}" class="c-shift">${gType}${add}</td>`;
+
+                    dayInfo.forEach(x => {
+                        const v = window.schedule[x.ds]?.[m.trim()] || "";
+                        const isOff = window.isOffDayTag(v);
+                        if (isOff) offCount++;
+                        const show = window.showOnlyOff && v && !isOff ? "" : v;
+                        bHtml += `<td onclick="window.cellClick('${x.ds}', '${m.trim()}')" class="cell${isOff ? ' off' : ''}${show ? '' : ' empty'}${x.red ? ' red' : ''}" style="${window.tagStyle(show)}">${show}</td>`;
+                    });
+                    bHtml += `<td class="c-off">${offCount}</td></tr>`;
+                });
+
+                if (window.isAdmin && members.length === 0) {
+                    bHtml += `<tr class="gstart"><td class="c-name" style="color:var(--ink-3)">無人員</td><td class="c-shift">${add}</td><td colspan="${days + 1}"></td></tr>`;
+                }
+            });
+            if (!bHtml) bHtml = `<tr><td colspan="${days + 3}" class="blank">${window._personnelLoaded ? '這個月還沒有人員名單，可到管理選單複製上月名單' : '載入中'}</td></tr>`;
+            $('tableBody').innerHTML = bHtml;
+
+            // 每日休假人數（超過上限標紅）
+            const limits = [
+                { label: "早班休假", types: ['早'], max: 1 },
+                { label: "中晚休假", types: ['中', '晚'], max: 3 },
+                { label: "夜班休假", types: ['夜'], max: 1 }
+            ];
+            $('tableFoot').innerHTML = !window.staffGroups.length ? "" : limits.map(l => {
+                const staff = window.staffGroups.filter(g => l.types.includes(g.group.substring(0,1))).flatMap(visibleOf);
+                return `<tr><td class="c-name">${l.label}</td><td class="c-shift" title="每日上限 ${l.max} 人">≤${l.max}</td>` + dayInfo.map(x => {
+                    const n = staff.filter(m => window.isOffDayTag(window.schedule[x.ds]?.[m.trim()])).length;
+                    return `<td class="${n > l.max ? 'over' : n === l.max ? 'full' : ''}"${n > l.max ? ` title="休假 ${n} 人，超過上限 ${l.max} 人"` : ''}>${n}</td>`;
+                }).join('') + `<td></td></tr>`;
+            }).join('');
+
+            lucide.createIcons();
+        };
+
+        window.moveStaff = async (gi, mi, dir) => {
+            const hiddenList = window.staffGroups[gi].hiddenMembers || [];
+            const visibleMembers = window.staffGroups[gi].members.filter(m => !hiddenList.includes(m));
+            const currentName = visibleMembers[mi];
+            const targetIndexInVisible = mi + dir;
+            if (targetIndexInVisible < 0 || targetIndexInVisible >= visibleMembers.length) return;
+            const targetName = visibleMembers[targetIndexInVisible];
+            const idx1 = window.staffGroups[gi].members.indexOf(currentName);
+            const idx2 = window.staffGroups[gi].members.indexOf(targetName);
+            if (idx1 !== -1 && idx2 !== -1) {
+                const temp = window.staffGroups[gi].members[idx1];
+                window.staffGroups[gi].members[idx1] = window.staffGroups[gi].members[idx2];
+                window.staffGroups[gi].members[idx2] = temp;
+                await window.savePersonnel();
+                window.render();
+            }
+        };
+
+        window.addStaff = async (gi) => {
+            const name = await window.customPrompt("請輸入員工姓名:");
+            if(!name) return;
+            const group = window.staffGroups[gi];
+            if (group.hiddenMembers && group.hiddenMembers.includes(name)) {
+                group.hiddenMembers = group.hiddenMembers.filter(n => n !== name);
+            } else if (!group.members.includes(name)) {
+                group.members.push(name);
+            } else {
+                await window.customAlert("該人員已在目前名單中", "error");
+                return;
+            }
+            await window.savePersonnel(); window.render();
+        };
+
+        window.removeStaff = async (gi, mi) => {
+            const hiddenList = window.staffGroups[gi].hiddenMembers || [];
+            const visibleMembers = window.staffGroups[gi].members.filter(m => !hiddenList.includes(m));
+            const name = visibleMembers[mi];
+            const confirmed = await window.customConfirm(`確定隱藏員工「${name}」嗎？\n(隱藏後資料仍會保留在資料庫，可隨時復原)`);
+            if(confirmed) {
+                if(!window.staffGroups[gi].hiddenMembers) window.staffGroups[gi].hiddenMembers = [];
+                if(!window.staffGroups[gi].hiddenMembers.includes(name)) {
+                    window.staffGroups[gi].hiddenMembers.push(name);
+                }
+                await window.savePersonnel(); window.render();
+            }
+        };
+
+        window.renameStaff = async (gi, mi) => {
+            const hiddenList = window.staffGroups[gi].hiddenMembers || [];
+            const visibleMembers = window.staffGroups[gi].members.filter(m => !hiddenList.includes(m));
+            const oldName = visibleMembers[mi];
+            const actualIdx = window.staffGroups[gi].members.indexOf(oldName);
+            const newName = await window.customPrompt("更換姓名 (將同步更新所有歷史紀錄):", oldName);
+            if(newName && newName !== oldName) {
+                window.staffGroups[gi].members[actualIdx] = newName; window._activeStaff = null;
+                Object.keys(window.schedule).forEach(date => {
+                    if(window.schedule[date] && window.schedule[date][oldName]) {
+                        window.schedule[date][newName] = window.schedule[date][oldName];
+                        delete window.schedule[date][oldName];
+                    }
+                });
+                await window.savePersonnel(); await window.saveToFirebase(); window.render();
+            }
+        };
+
+        window.promptCopyPrevMonth = async () => {
+            const pwd = await window.customPrompt("請輸入操作密碼 (避免誤觸):", "", "password");
+            if (pwd !== "8888") {
+                if (pwd !== null) await window.customAlert("密碼錯誤", "error");
+                return;
+            }
+            
+            let pYear = window.currentYear;
+            let pMonth = window.currentMonth - 1;
+            if (pMonth < 0) {
+                pMonth = 11;
+                pYear--;
+            }
+            const pKey = `${pYear}-${pMonth + 1}`;
+            
+            try {
+                const prevDoc = await window.fbGetDoc(window.getRef('personnel_config', `${pKey}_${window.currentStore}`));
+                if (prevDoc.exists()) {
+                    window.staffGroups = prevDoc.data()?.staffGroups || [];
+                    window.requiredStaff = prevDoc.data()?.requiredStaffCount || 14;
+                    await window.savePersonnel();
+                    window.render();
+                    await window.customAlert("已複製上個月的人員名單", "success");
+                    window.closeModal();
+                } else {
+                    await window.customAlert("上個月沒有人員名單紀錄。", "info");
+                }
+            } catch (e) {
+                console.error("Copy failed", e);
+                await window.customAlert("讀取失敗，請檢查網路連線。", "error");
+            }
+        };
+
+        window.renderAdminTools = () => {
+            const box = document.getElementById('modalBox'); box.style.maxWidth = "450px";
+            box.innerHTML = `
+                <div class="modal-head"><div class="text-xs font-bold">管理選單</div><button type="button" onclick="window.closeModal()"><i data-lucide="x" class="w-5 h-5"></i></button></div>
+                <div class="p-6 bg-white flex flex-col gap-1">
+                    <button type="button" class="admin-btn" onclick="window.promptCopyPrevMonth()"><i data-lucide="copy" class="text-slate-500 w-[18px] h-[18px]"></i> 複製上月人員名單</button>
+                    <button type="button" class="admin-btn" onclick="window.openTagManager()"><i data-lucide="tags" class="text-slate-500 w-[18px] h-[18px]"></i> 標記工具管理</button>
+                    <button type="button" class="admin-btn" onclick="window.openPosMappingManager()"><i data-lucide="briefcase" class="text-slate-500 w-[18px] h-[18px]"></i> 崗位預設值配對設定</button>
+                    <button type="button" class="admin-btn" onclick="window.openHiddenManager()"><i data-lucide="eye" class="text-slate-500 w-[18px] h-[18px]"></i> 隱藏人員管理</button>
+                    <button type="button" class="admin-btn" onclick="window.openPrintPreview()"><i data-lucide="printer" class="text-slate-500 w-[18px] h-[18px]"></i> 輸出全月排班表</button>
+                    <button type="button" class="admin-btn" onclick="window.openWeeklyPrintSelector()"><i data-lucide="calendar-days" class="text-slate-500 w-[18px] h-[18px]"></i> 輸出週期班表</button>
+                    <div class="flex items-center justify-between pt-4 mt-2 border-t">
+                        <span class="text-sm text-slate-600">班別配色</span>
+                        <div class="seg" role="group" aria-label="班別配色">
+                            <button type="button" aria-pressed="${!window.vividCells}" onclick="window.setCellStyle(false)">淺色</button>
+                            <button type="button" aria-pressed="${window.vividCells}" onclick="window.setCellStyle(true)">鮮豔</button>
+                        </div>
+                    </div>
+                    <div class="pt-4">
+                        <button type="button" onclick="window.logout()" class="text-rose-700 font-bold text-sm w-full py-3 bg-rose-50 rounded-lg hover:bg-rose-100 transition">登出管理模式</button>
+                    </div>
+                </div>`;
+            document.getElementById('modalOverlay').classList.remove('hidden'); lucide.createIcons();
+        };
+
+        window.openHiddenManager = () => {
+            const box = document.getElementById('modalBox'); box.style.maxWidth = "450px";
+            let listHtml = "";
+            window.staffGroups.forEach((g, gi) => {
+                const hidden = g.hiddenMembers || [];
+                hidden.forEach((m, hi) => {
+                    listHtml += `
+                        <div class="flex items-center justify-between p-3 bg-slate-50 border rounded-lg mb-2">
+                            <div class="flex flex-col"><span class="text-xs text-slate-500 font-bold">${g.group}</span><span class="font-bold">${m}</span></div>
+                            <button type="button" onclick="window.restoreStaff(${gi}, ${hi})" class="bg-slate-900 text-white px-4 py-1.5 rounded-lg font-bold text-xs flex items-center gap-1"><i data-lucide="eye" class="w-3 h-3"></i> 復原</button>
+                        </div>`;
+                });
+            });
+            box.innerHTML = `
+                <div class="modal-head"><div class="font-bold text-sm">隱藏人員管理</div><button type="button" onclick="window.renderAdminTools()"><i data-lucide="arrow-left"></i></button></div>
+                <div class="p-6 max-h-[60vh] overflow-y-auto">
+                    ${listHtml || '<p class="text-center py-8 text-slate-500 font-bold">目前沒有隱藏中的人員</p>'}
+                </div>`;
+            lucide.createIcons();
+        };
+
+        window.restoreStaff = async (gi, hi) => {
+            window.staffGroups[gi].hiddenMembers.splice(hi, 1);
+            await window.savePersonnel(); 
+            window.openHiddenManager();
+            window.render();
+        };
+
+        // 標籤管理：支援「依顏色自動排序」與「手動上下微調排序」，並顯示是否計入休假計算日
+        window.openTagManager = () => {
+            const box = document.getElementById('modalBox'); box.style.maxWidth = "480px";
+            const tagsHtml = window.customTags.map((t, i) => `
+                <div class="flex items-center justify-between p-2 bg-slate-50 rounded-lg border text-xs">
+                    <div class="flex items-center gap-1.5 min-w-0">
+                        <div class="w-3.5 h-3.5 rounded flex-shrink-0" style="background-color: ${t.color}"></div>
+                        <span class="font-bold text-slate-700 truncate">${t.text}</span>
+                        ${window.isOffDayTag(t.text) ? '<span class="px-1 py-0.5 bg-rose-100 text-rose-600 rounded text-xs font-bold flex-shrink-0">計休</span>' : ''}
+                    </div>
+                    <div class="flex items-center gap-0.5 flex-shrink-0">
+                        <button type="button" onclick="window.moveTag(${i}, -1)" class="p-1 text-slate-500 hover:text-blue-500" title="往前移"><i data-lucide="chevron-up" class="w-3 h-3"></i></button>
+                        <button type="button" onclick="window.moveTag(${i}, 1)" class="p-1 text-slate-500 hover:text-blue-500" title="往後移"><i data-lucide="chevron-down" class="w-3 h-3"></i></button>
+                        <button type="button" onclick="window.deleteTag(${i})" class="p-1 text-rose-400 hover:text-rose-600" title="刪除"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>
+                    </div>
+                </div>`).join('');
+            const colorsHtml = PRESET_COLORS.map(c => `<div onclick="window.selectTagColor('${c}', this)" class="w-6 h-6 rounded-full cursor-pointer border-2 border-transparent hover:scale-110 transition ${c === window.currentSelectedColor ? '!border-slate-900 scale-110' : ''}" style="background-color: ${c}"></div>`).join('');
+            box.innerHTML = `
+                <div class="modal-head">
+                    <div class="font-bold text-sm">標記管理</div>
+                    <div class="flex items-center gap-2">
+                        <button type="button" onclick="window.autoSortTags()" class="bg-slate-900 hover:bg-slate-700 px-2.5 py-1 rounded-lg text-xs font-bold flex items-center gap-1 transition"><i data-lucide="arrow-down-a-z" class="w-3 h-3"></i> 依顏色排序</button>
+                        <button type="button" onclick="window.renderAdminTools()"><i data-lucide="arrow-left"></i></button>
+                    </div>
+                </div>
+                <div class="p-5 bg-white space-y-4">
+                    <div class="grid grid-cols-2 gap-1.5 max-h-56 overflow-y-auto pr-1">${tagsHtml || '<p class="col-span-2 text-center py-4 text-slate-500">無自定義標記</p>'}</div>
+                    <div class="border-t pt-4">
+                        <div class="flex gap-2 mb-3"><input type="text" id="newTagText" maxlength="6" placeholder="標記名稱 (如: 例假)" class="flex-1 bg-slate-50 border p-2.5 rounded-lg font-bold text-xs"><button type="button" onclick="window.addTag()" class="bg-slate-900 text-white px-5 rounded-lg font-bold text-xs">新增</button></div>
+                        <div class="flex justify-between items-center bg-slate-50 p-3 rounded-lg">${colorsHtml}</div>
+                        <p class="text-xs text-slate-500 font-bold mt-2 text-center">提示：標記若為「例假、休息日、國訂假日」將自動計入休假天數</p>
+                    </div>
+                </div>`;
+            lucide.createIcons();
+        };
+
+        window.moveTag = async (idx, dir) => {
+            const target = idx + dir;
+            if (target < 0 || target >= window.customTags.length || !window.auth?.currentUser) return;
+            const tmp = window.customTags[idx];
+            window.customTags[idx] = window.customTags[target];
+            window.customTags[target] = tmp;
+            await window.fbSetDoc(window.getRef('custom_tags', 'current'), { tags: window.customTags });
+            window.openTagManager();
+            window.renderToolbar();
+        };
+
+        window.autoSortTags = async () => {
+            if (!window.auth?.currentUser || window.customTags.length === 0) return;
+            window.customTags = window.sortCustomTagsByColor(window.customTags);
+            await window.fbSetDoc(window.getRef('custom_tags', 'current'), { tags: window.customTags });
+            window.openTagManager();
+            window.renderToolbar();
+        };
+
+        window.addTag = async () => {
+            const t = document.getElementById('newTagText').value.trim(); 
+            if (!t || !window.auth?.currentUser) return; 
+            window.customTags.push({ text: t, color: window.currentSelectedColor });
+            // 新增後自動依顏色色系群組排序
+            window.customTags = window.sortCustomTagsByColor(window.customTags);
+            await window.fbSetDoc(window.getRef('custom_tags', 'current'), { tags: window.customTags }); 
+            window.openTagManager();
+            window.renderToolbar();
+        };
+        window.deleteTag = async (idx) => {
+            if (!window.auth?.currentUser) return; window.customTags.splice(idx, 1);
+            await window.fbSetDoc(window.getRef('custom_tags', 'current'), { tags: window.customTags }); 
+            window.openTagManager();
+            window.renderToolbar();
+        };
+        window.selectTagColor = (c, el) => { window.currentSelectedColor = c; window.openTagManager(); };
+
+        window.openPosMappingManager = () => {
+            const box = document.getElementById('modalBox'); box.style.maxWidth = "450px";
+            const allStaff = window.staffGroups.flatMap(g => g.members);
+            const staffOptions = allStaff.map(s => `<option value="${s}">${s}</option>`).join('');
+            const tableRows = Object.entries(window.posMapping).map(([person, pos]) => `
+                <tr class="text-xs border-b hover:bg-slate-50">
+                    <td class="py-2 px-3 font-bold text-slate-700">${person}</td>
+                    <td class="py-2 px-3 font-bold text-slate-900">${pos}</td>
+                    <td class="py-2 px-3 text-right">
+                        <button type="button" onclick="window.deletePosMapping('${person}')" class="text-rose-400"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>
+                    </td>
+                </tr>`).join('');
+            box.innerHTML = `
+                <div class="modal-head"><div class="font-bold text-sm">崗位預設值配對</div><button type="button" onclick="window.renderAdminTools()"><i data-lucide="arrow-left"></i></button></div>
+                <div class="p-6 space-y-4">
+                    <div class="max-h-60 overflow-y-auto border rounded-lg">
+                        <table class="w-full text-left">
+                            <thead class="bg-slate-50 text-xs font-bold"><tr><th class="px-3 py-2">人員</th><th class="px-3 py-2">預設崗位</th><th class="px-3 py-2"></th></tr></thead>
+                            <tbody>${tableRows || '<tr><td colspan="3" class="text-center py-4 text-slate-500">無資料</td></tr>'}</tbody>
+                        </table>
+                    </div>
+                    <div class="border-t pt-4">
+                        <select id="newPosStaff" class="w-full bg-slate-50 border p-3 rounded-lg mb-2 font-bold">${staffOptions}</select>
+                        <div class="flex gap-2">
+                            <input type="text" id="newPosName" placeholder="崗位名稱" class="flex-1 bg-slate-50 border p-3 rounded-lg font-bold">
+                            <button type="button" onclick="window.addPosMapping()" class="bg-slate-900 text-white px-6 rounded-lg font-bold">新增</button>
+                        </div>
+                    </div>
+                </div>`;
+            lucide.createIcons();
+        };
+
+        window.addPosMapping = async () => {
+            const staff = document.getElementById('newPosStaff').value;
+            const pos = document.getElementById('newPosName').value.trim();
+            if(!staff || !pos) return;
+            window.posMapping[staff] = pos;
+            await window.fbSetDoc(window.getRef('pos_mapping', 'current'), { mapping: window.posMapping });
+            window.openPosMappingManager();
+        };
+
+        window.deletePosMapping = async (person) => {
+            delete window.posMapping[person];
+            await window.fbSetDoc(window.getRef('pos_mapping', 'current'), { mapping: window.posMapping });
+            window.openPosMappingManager();
+        };
+
+        window.getWeeklyFileName = (startStr, endStr) => {
+            if (!startStr || !endStr) return "";
+            const [sy, sm, sd] = startStr.split('-');
+            const [ey, em, ed] = endStr.split('-');
+            const rocYear = String(parseInt(sy, 10) - 1911).padStart(3, '0');
+            if (sy === ey && sm === em) {
+                return `${rocYear}${sm}${sd}${ed}`;
+            } else if (sy === ey) {
+                return `${rocYear}${sm}${sd}${em}${ed}`;
+            } else {
+                const endRocYear = String(parseInt(ey, 10) - 1911).padStart(3, '0');
+                return `${rocYear}${sm}${sd}-${endRocYear}${em}${ed}`;
+            }
+        };
+
+        window.updateWeeklyFileNamePreview = () => {
+            const startEl = document.getElementById('printStart');
+            const endEl = document.getElementById('printEnd');
+            const badgeEl = document.getElementById('weeklyFileNamePreview');
+            if (!startEl || !endEl || !badgeEl) return;
+            const fn = window.getWeeklyFileName(startEl.value, endEl.value);
+            const hasSaved = !!window.savedWeeklySchedules[fn];
+            badgeEl.innerHTML = fn
+                ? `<span class="font-mono font-bold text-blue-600 text-sm">${fn}</span> ${hasSaved ? '<span class="ml-2 px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700 text-xs font-bold">已有存檔</span>' : '<span class="ml-2 px-2 py-0.5 rounded-full bg-slate-200 text-slate-600 text-xs font-bold">新建檔案</span>'}`
+                : '<span class="text-slate-500">請選擇日期</span>';
+        };
+
+        window.openWeeklyPrintSelector = () => {
+            window.savedWeeklySchedules = { ...window.loadLocalWeeklySchedules(), ...(window.savedWeeklySchedules || {}) };
+            const box = document.getElementById('modalBox'); box.style.maxWidth = "460px";
+            const firstDate = new Date(window.currentYear, window.currentMonth, 1);
+            const defaultEndDate = new Date(window.currentYear, window.currentMonth, 6);
+            const startDefault = window.toDateKey(firstDate);
+            const endDefault = window.toDateKey(defaultEndDate);
+
+            const savedEntries = Object.values(window.savedWeeklySchedules || {}).sort((a, b) => (b.fileName || "").localeCompare(a.fileName || ""));
+            const savedListHtml = savedEntries.length > 0
+                ? savedEntries.map(item => `
+                    <div class="flex items-center justify-between p-3 bg-slate-50 border border-slate-200 rounded-lg hover:bg-slate-100 transition">
+                        <div>
+                            <div class="font-mono font-bold text-xs text-slate-800">${item.fileName}</div>
+                            <div class="text-xs text-slate-500 font-bold">${item.startStr} ~ ${item.endStr}</div>
+                        </div>
+                        <div class="flex items-center gap-1.5">
+                            <button type="button" onclick="window.loadSavedWeeklyPrint('${item.fileName}')" class="bg-slate-900 text-white px-3 py-1.5 rounded-lg font-bold text-xs hover:bg-slate-700">開啟</button>
+                            <button type="button" onclick="window.deleteSavedWeeklyPrint('${item.fileName}')" class="bg-rose-50 text-rose-500 p-1.5 rounded-lg hover:bg-rose-100" title="刪除存檔"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>
+                        </div>
+                    </div>`).join('')
+                : '<p class="text-center py-4 text-slate-500 font-bold text-xs">尚無已存檔的週期班表</p>';
+
+            box.innerHTML = `
+                <div class="modal-head">
+                    <div class="flex items-center gap-2">
+                        <button type="button" onclick="window.renderAdminTools()" class="p-1 hover:bg-slate-700 rounded"><i data-lucide="arrow-left" class="w-4 h-4"></i></button>
+                        <div class="font-bold text-sm">週期班表輸出</div>
+                    </div>
+                    <button type="button" onclick="window.closeModal()" class="p-1 hover:bg-slate-700 rounded"><i data-lucide="x" class="w-4 h-4"></i></button>
+                </div>
+                <div class="p-6 space-y-5 max-h-[82vh] overflow-y-auto">
+                    <div class="grid grid-cols-2 gap-3">
+                        <div>
+                            <label class="block text-xs font-bold text-slate-500 mb-1.5">開始日期</label>
+                            <input type="date" id="printStart" value="${startDefault}" onchange="window.updateWeeklyFileNamePreview()" class="w-full bg-slate-50 border p-3 rounded-lg font-bold text-xs">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-bold text-slate-500 mb-1.5">結束日期</label>
+                            <input type="date" id="printEnd" value="${endDefault}" onchange="window.updateWeeklyFileNamePreview()" class="w-full bg-slate-50 border p-3 rounded-lg font-bold text-xs">
+                        </div>
+                    </div>
+                    <div class="bg-slate-50 border border-slate-200 rounded-lg p-3 flex items-center justify-between">
+                        <span class="text-xs font-bold text-slate-500">自動編排檔名：</span>
+                        <div id="weeklyFileNamePreview"></div>
+                    </div>
+                    <button type="button" onclick="window.generateWeeklyPrint()" class="w-full bg-slate-900 hover:bg-slate-700 text-white py-4 rounded-lg font-bold flex items-center justify-center gap-2 transition"><i data-lucide="printer" class="w-4 h-4"></i> 生成並列印</button>
+                    
+                    <div class="border-t pt-4">
+                        <div class="text-xs font-bold text-slate-500 mb-2 flex items-center justify-between">
+                            <span>已存檔週期班表紀錄</span>
+                            <span>${savedEntries.length} 筆</span>
+                        </div>
+                        <div class="space-y-2 max-h-48 overflow-y-auto pr-1">
+                            ${savedListHtml}
+                        </div>
+                    </div>
+                </div>`;
+            document.getElementById('modalOverlay').classList.remove('hidden');
+            window.updateWeeklyFileNamePreview();
+            lucide.createIcons();
+        };
+
+        window.loadSavedWeeklyPrint = (fileName) => {
+            const saved = window.savedWeeklySchedules[fileName];
+            if (!saved) return;
+            window.generateWeeklyPrint(saved.startStr, saved.endStr, false);
+        };
+
+        window.deleteSavedWeeklyPrint = async (fileName) => {
+            const ok = await window.customConfirm(`確定刪除週期班表存檔「${fileName}」嗎？`);
+            if (!ok) return;
+            const docId = window.savedWeeklySchedules[fileName]?.docId || `${fileName}_${window.currentStore}`;
+            delete window.savedWeeklySchedules[fileName];
+            window.saveLocalWeeklySchedules(window.savedWeeklySchedules);
+            try {
+                if (window.auth?.currentUser) {
+                    await window.fbDeleteDoc(window.getRef('weekly_schedules', docId));
+                }
+            } catch (e) {
+                console.warn("Firestore delete warning:", e);
+            }
+            window.openWeeklyPrintSelector();
+        };
+
+        window.saveWeeklyScheduleData = async (silent = true) => {
+            if (!window.currentWeeklyPrintMeta) return { ok: false, cloudSynced: false };
+            const { fileName, startStr, endStr } = window.currentWeeklyPrintMeta;
+            const cardEls = document.querySelectorAll('#modalBox .weekly-card');
+            if (!cardEls || cardEls.length === 0) return { ok: false, cloudSynced: false };
+
+            const cards = Array.from(cardEls).map(card => {
+                const ds = card.dataset.ds || "";
+                const h2 = card.querySelector('.weekly-card-header h2');
+                const headerHtml = h2 ? h2.innerHTML : "";
+                const titleColor = h2 ? (h2.dataset.titleColor || 'text-slate-800') : 'text-slate-800';
+                const trs = Array.from(card.querySelectorAll('.weekly-table tbody tr'));
+                const rows = trs.map(tr => Array.from(tr.querySelectorAll('td')).map(td => td.innerHTML));
+                const offEl = card.querySelector('.weekly-off-text');
+                const voucherEl = card.querySelector('.weekly-voucher-text');
+                return {
+                    ds,
+                    headerHtml,
+                    titleColor,
+                    rows,
+                    offHtml: offEl ? offEl.innerHTML : '無',
+                    voucherHtml: voucherEl ? voucherEl.innerHTML : '券：_______'
+                };
+            });
+
+            const docId = `${fileName}_${window.currentStore}`;
+            const payload = {
+                fileName,
+                startStr,
+                endStr,
+                store: window.currentStore,
+                updatedAt: new Date().toISOString(),
+                cards
+            };
+
+            window.savedWeeklySchedules[fileName] = { docId, ...payload };
+            window.saveLocalWeeklySchedules(window.savedWeeklySchedules);
+
+            let cloudSynced = false;
+            try {
+                if (window.auth?.currentUser && window.fbSetDoc) {
+                    const writePromise = window.fbSetDoc(window.getRef('weekly_schedules', docId), payload);
+                    const timeoutPromise = new Promise((_, reject) => setTimeout(() => reject(new Error("Cloud sync timeout")), 3500));
+                    await Promise.race([writePromise, timeoutPromise]);
+                    cloudSynced = true;
+                }
+            } catch (err) {
+                console.warn("Firebase weekly schedule sync fallback to local:", err);
+            }
+
+            const nowStr = new Date().toLocaleTimeString();
+            const statusEl = document.getElementById('weeklySaveStatus');
+            if (statusEl) {
+                const modeLabel = silent ? '已自動存檔' : '已手動存檔';
+                const targetLabel = cloudSynced ? '雲端+本機' : '本機已保存';
+                statusEl.innerText = `${modeLabel} (${targetLabel}) ${nowStr}`;
+                statusEl.className = "text-xs font-bold text-emerald-400 font-mono";
+            }
+            const syncEl = document.getElementById('syncTime');
+            if (syncEl) syncEl.innerText = `已儲存 ${nowStr}`;
+
+            return { ok: true, cloudSynced };
+        };
+
+        window.manualSaveWeeklyPrint = async () => {
+            const btn = document.getElementById('btnManualSaveWeekly');
+            if (btn) {
+                btn.disabled = true;
+                btn.classList.add('opacity-70');
+            }
+            try {
+                const res = await window.saveWeeklyScheduleData(false);
+                if (res.ok && window.currentWeeklyPrintMeta) {
+                    const syncHint = res.cloudSynced ? "（已同步至雲端與本機）" : "（已安全儲存至本機）";
+                    await window.customAlert(`週期班表「${window.currentWeeklyPrintMeta.fileName}」已存檔\n${syncHint}`, "success");
+                } else {
+                    await window.customAlert("找不到可儲存的週期班表內容。", "error");
+                }
+            } catch (e) {
+                console.error("Manual save failed:", e);
+                await window.customAlert("存檔過程發生異常，請稍後再試。", "error");
+            } finally {
+                if (btn) {
+                    btn.disabled = false;
+                    btn.classList.remove('opacity-70');
+                }
+            }
+        };
+
+        window.closeWeeklyPrintWithSave = async () => {
+            const btn = document.getElementById('btnCloseWeekly');
+            if (btn) {
+                btn.disabled = true;
+                btn.innerHTML = `<span class="text-xs font-bold">存檔中...</span>`;
+            }
+            try {
+                await window.saveWeeklyScheduleData(true);
+            } catch (e) {
+                console.error("Auto save on close failed:", e);
+            } finally {
+                window.closeModal();
+            }
+        };
+
+        window.backToWeeklySelectorWithSave = async () => {
+            try {
+                await window.saveWeeklyScheduleData(true);
+            } catch (e) {
+                console.error("Auto save on back failed:", e);
+            } finally {
+                window.openWeeklyPrintSelector();
+            }
+        };
+
+        window.refreshWeeklyFromMain = async () => {
+            if (!window.currentWeeklyPrintMeta) return;
+            const ok = await window.customConfirm(`確定重新從主排班表抓取「${window.currentWeeklyPrintMeta.fileName}」的班別嗎？\n(目前的畫面修改將被覆蓋，存檔後生效)`);
+            if (!ok) return;
+            const { startStr, endStr } = window.currentWeeklyPrintMeta;
+            window.generateWeeklyPrint(startStr, endStr, true);
+        };
+
+        window.generateWeeklyPrint = (overrideStart = null, overrideEnd = null, forceFresh = false) => {
+            const startInput = document.getElementById('printStart');
+            const endInput = document.getElementById('printEnd');
+            const startStr = overrideStart || (startInput ? startInput.value : "");
+            const endStr = overrideEnd || (endInput ? endInput.value : "");
+            if (!startStr || !endStr) return;
+
+            const fileName = window.getWeeklyFileName(startStr, endStr);
+            window.currentWeeklyPrintMeta = { fileName, startStr, endStr };
+            const savedRecord = (!forceFresh && window.savedWeeklySchedules) ? window.savedWeeklySchedules[fileName] : null;
+
+            let cardsHtml = "";
+            let initialStatusText = "尚未手動存檔";
+            let initialStatusClass = "text-[10px] font-bold text-slate-400 font-mono";
+
+            if (savedRecord && Array.isArray(savedRecord.cards) && savedRecord.cards.length > 0) {
+                initialStatusText = `已載入存檔 (${fileName})`;
+                initialStatusClass = "text-[10px] font-bold text-emerald-400 font-mono";
+                savedRecord.cards.forEach(c => {
+                    let rowHtml = "";
+                    (c.rows || []).forEach(cells => {
+                        rowHtml += `<tr>
+                            <td contenteditable="true" style="font-family: monospace;">${cells[0] || ""}</td>
+                            <td contenteditable="true" style="font-weight:bold;">${cells[1] || ""}</td>
+                            <td contenteditable="true">${cells[2] || ""}</td>
+                            <td contenteditable="true">${cells[3] || ""}</td>
+                            <td contenteditable="true">${cells[4] || ""}</td>
+                            <td contenteditable="true">${cells[5] || ""}</td>
+                        </tr>`;
+                    });
+                    cardsHtml += `
+                        <div class="weekly-card" data-ds="${c.ds || ''}">
+                            <div class="weekly-card-header"><h2 data-title-color="${c.titleColor || 'text-slate-800'}" class="text-[10px] font-black ${c.titleColor || 'text-slate-800'}">${c.headerHtml || ''}</h2></div>
+                            <table class="weekly-table">
+                                <thead><tr class="bg-slate-50"><th style="width:65px">時間</th><th style="width:100px;">人員</th><th style="width:40px">崗位</th><th style="width:18px">早</th><th style="width:18px">中</th><th style="width:18px">晚</th></tr></thead>
+                                <tbody>${rowHtml}</tbody>
+                            </table>
+                            <div class="mt-1 text-[8px] flex-1 flex flex-col justify-between">
+                                <div class="border-t border-black pt-1">休：<span class="font-bold weekly-off-text" contenteditable="true">${c.offHtml || '無'}</span></div>
+                                <div class="text-right font-bold weekly-voucher-text" contenteditable="true">${c.voucherHtml || '券：_______'}</div>
+                            </div>
+                        </div>`;
+                });
+            } else {
+                const [sy, sm, sd] = startStr.split('-').map(Number);
+                const [ey, em, ed] = endStr.split('-').map(Number);
+                const start = new Date(sy, sm - 1, sd);
+                const end = new Date(ey, em - 1, ed);
+                const getGroupNameOfMember = (name) => {
+                    const grpObj = window.staffGroups.find(g => g.members.includes(name));
+                    return grpObj ? grpObj.group : "";
+                };
+                for (let d = new Date(start); d <= end; d.setDate(d.getDate() + 1)) {
+                    const ds = window.toDateKey(d);
+                    const dayName = ["週日", "週一", "週二", "週三", "週四", "週五", "週六"][d.getDay()];
+                    const hData = window.HOLIDAY_DB[ds] || { n: "", r: false };
+                    const isWeekend = d.getDay() === 0 || d.getDay() === 6;
+                    let offList = []; 
+                    let onDutyRaw = [];
+                    window.staffGroups.forEach(g => {
+                        const hidden = g.hiddenMembers || [];
+                        g.members.forEach(m => {
+                            if(hidden.includes(m)) return;
+                            const shift = window.schedule[ds]?.[m] || "";
+                            // 例假、休息日、國訂假日也列入週期班表「休」名單
+                            if (window.isOffDayTag(shift)) offList.push(m);
+                            else if (shift) onDutyRaw.push({ name: m, time: shift });
+                        });
+                    });
+                    let groupedOnDuty = [];
+                    let i = 0;
+                    while(i < onDutyRaw.length) {
+                        const current = onDutyRaw[i];
+                        const next = onDutyRaw[i+1];
+                        const curGrp = getGroupNameOfMember(current.name);
+                        const isSpecialGroup = curGrp.includes("鯰魚") || curGrp.includes("野雁");
+                        if (isSpecialGroup && next && current.time === next.time && curGrp === getGroupNameOfMember(next.name)) {
+                            groupedOnDuty.push({ names: [current.name, next.name], time: current.time });
+                            i += 2;
+                        } else {
+                            groupedOnDuty.push({ names: [current.name], time: current.time });
+                            i++;
+                        }
+                    }
+                    const titleColor = (hData.r || isWeekend) ? 'text-rose-600' : 'text-slate-800';
+                    let rowHtml = ""; let cM=1, cA=1, cE=1;
+                    for (let j = 0; j < 10; j++) { 
+                        const staffSet = groupedOnDuty[j] || { names: [""], time: "" };
+                        const timeObj = window.formatShiftTime(staffSet.time);
+                        let mM="", mA="", mE="";
+                        staffSet.names.forEach(n => {
+                            if(n && timeObj.startNum !== null) {
+                                if(timeObj.startNum >= 800 && timeObj.startNum <= 1530) mM = `<span class="text-red-marker">${cM++}</span>`;
+                                if(timeObj.startNum >= 1430 && timeObj.startNum <= 2100) mA = `<span class="text-red-marker">${cA++}</span>`;
+                                if(timeObj.startNum >= 1730 && timeObj.startNum <= 2350) mE = `<span class="text-red-marker">${cE++}</span>`;
+                            }
+                        });
+                        rowHtml += `<tr>
+                            <td contenteditable="true" style="font-family: monospace;">${timeObj.display==="--"?"":timeObj.display}</td>
+                            <td contenteditable="true" style="font-weight:bold;">${staffSet.names.filter(n=>n).join('、')}</td>
+                            <td contenteditable="true">${staffSet.names.filter(n=>n).map(n => window.posMapping[n] || "").join('、')}</td>
+                            <td contenteditable="true">${mM}</td>
+                            <td contenteditable="true">${mA}</td>
+                            <td contenteditable="true">${mE}</td>
+                        </tr>`;
+                    }
+                    cardsHtml += `
+                        <div class="weekly-card" data-ds="${ds}">
+                            <div class="weekly-card-header"><h2 data-title-color="${titleColor}" class="text-[10px] font-black ${titleColor}">${d.getMonth()+1}/${d.getDate()} (${dayName}) ${hData.n ? '<span class="text-red-marker">['+hData.n+']</span>' : ''}</h2></div>
+                            <table class="weekly-table">
+                                <thead><tr class="bg-slate-50"><th style="width:65px">時間</th><th style="width:100px;">人員</th><th style="width:40px">崗位</th><th style="width:18px">早</th><th style="width:18px">中</th><th style="width:18px">晚</th></tr></thead>
+                                <tbody>${rowHtml}</tbody>
+                            </table>
+                            <div class="mt-1 text-[8px] flex-1 flex flex-col justify-between">
+                                <div class="border-t border-black pt-1">休：<span class="font-bold weekly-off-text" contenteditable="true">${offList.join('、') || '無'}</span></div>
+                                <div class="text-right font-bold weekly-voucher-text" contenteditable="true">券：_______</div>
+                            </div>
+                        </div>`;
+                }
+            }
+
+            const box = document.getElementById('modalBox'); box.style.maxWidth = "1400px"; box.style.width = "99%";
+            box.innerHTML = `
+                <div class="bg-slate-900 p-4 flex flex-wrap items-center justify-between gap-3 text-white no-print relative z-10">
+                    <div class="flex items-center gap-3">
+                        <button type="button" onclick="window.backToWeeklySelectorWithSave()" title="自動存檔並返回" class="p-2 hover:bg-slate-800 rounded-lg transition cursor-pointer"><i data-lucide="arrow-left" class="w-4 h-4"></i></button>
+                        <div class="flex items-center gap-2 bg-slate-800 px-3 py-1.5 rounded-lg border border-slate-700">
+                            <span class="text-[10px] text-slate-400 font-bold">檔名：</span>
+                            <span class="font-mono font-black text-sm text-amber-300 tracking-wider">${fileName}</span>
+                        </div>
+                        <span id="weeklySaveStatus" class="${initialStatusClass}">${initialStatusText}</span>
+                    </div>
+                    <div class="flex flex-wrap items-center gap-2">
+                        <button type="button" onclick="window.refreshWeeklyFromMain()" class="bg-slate-700 hover:bg-slate-600 px-4 py-2 rounded-lg text-xs flex items-center gap-1.5 font-bold transition cursor-pointer"><i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i> 重新抓取排班</button>
+                        <button type="button" id="btnManualSaveWeekly" onclick="window.manualSaveWeeklyPrint()" class="bg-emerald-600 hover:bg-emerald-500 px-5 py-2 rounded-lg text-xs flex items-center gap-2 font-black shadow-xl transition cursor-pointer"><i data-lucide="save" class="w-4 h-4"></i> 手動存檔</button>
+                        <button type="button" onclick="window.print()" class="bg-blue-600 hover:bg-blue-500 px-5 py-2 rounded-lg text-xs flex items-center gap-2 font-black shadow-xl transition cursor-pointer"><i data-lucide="printer" class="w-4 h-4"></i> 列印週期班表</button>
+                        <button type="button" id="btnCloseWeekly" onclick="window.closeWeeklyPrintWithSave()" class="bg-rose-600 hover:bg-rose-500 px-5 py-2 rounded-lg text-xs flex items-center gap-2 font-black shadow-xl transition cursor-pointer"><i data-lucide="x" class="w-4 h-4"></i> 關閉</button>
+                    </div>
+                </div>
+                <div class="max-h-[82vh] overflow-auto bg-slate-100 p-4">
+                    <div class="weekly-grid flex flex-wrap gap-[6px] justify-center">${cardsHtml}</div>
+                </div>`;
+            lucide.createIcons();
+        };
+
+        window.openPrintPreview = () => {
+            const days = new Date(window.currentYear, window.currentMonth + 1, 0).getDate();
+            let tableHtml = `<div class="print-preview-container"><div class="text-center mb-4"><h1 class="text-xl font-black">${window.currentYear}年${window.currentMonth+1}月份 排班表 (${window.currentStore})</h1></div><table style="width:100%; border-collapse: collapse; border: 2px solid #000;">`;
+            let h0 = `<tr><th rowspan="3" style="width:70px; border:2px solid #000;">人員</th><th rowspan="3" style="width:40px; border:2px solid #000;">班別</th>`;
+            let h1 = `<tr>`; let h2 = `<tr>`;
+            for(let d=1; d<=days; d++) {
+                const date = new Date(window.currentYear, window.currentMonth, d);
+                const ds = window.toDateKey(date);
+                const hData = window.HOLIDAY_DB[ds] || { n: "", r: false };
+                const isWeekend = date.getDay() === 0 || date.getDay() === 6;
+                const headerBg = (hData.r || isWeekend) ? '#fff1f2' : 'white';
+                h0 += `<th style="height:50px; border:2px solid #000; background-color:${headerBg} !important;"><div class="vertical-holiday">${hData.n}</div></th>`;
+                h1 += `<th style="font-size:8px; border:2px solid #000; background-color:${headerBg} !important;">${["日","一","二","三","四","五","六"][date.getDay()]}</th>`;
+                h2 += `<th style="font-size:10px; border:2px solid #000; background-color:${headerBg} !important;">${d}</th>`;
+            }
+            tableHtml += `<thead>` + h0 + `<th rowspan="3" style="width:30px; border:2px solid #000;">休</th></tr>` + h1 + `</tr>` + h2 + `</tr></thead><tbody>`;
+            window.staffGroups.forEach((g) => {
+                const gType = g.group.substring(0,1);
+                const hidden = g.hiddenMembers || [];
+                const visible = g.members.filter(m => !hidden.includes(m));
+                visible.forEach((m, mi) => {
+                    let offCount = 0; tableHtml += `<tr><td style="font-weight:bold; font-size:11px; border:2px solid #000; text-align:center;">${m}</td>`;
+                    if(mi === 0) tableHtml += `<td rowspan="${visible.length}" style="font-weight:900; border:2px solid #000; text-align:center;">${gType}</td>`;
+                    for(let d=1; d<=days; d++) {
+                        const ds = window.toDateKey(new Date(window.currentYear, window.currentMonth, d));
+                        const v = window.schedule[ds]?.[m] || "";
+                        const customTag = window.customTags.find(t => t.text === v);
+                        let cellBg = "white", cellColor = "black";
+                        if (window.isOffDayTag(v)) {
+                            offCount++;
+                            if (customTag) { cellBg = customTag.color; cellColor = "white"; }
+                            else { cellBg = (v==='休'||v==='排休') ? "#fb7185" : "#64748b"; cellColor = "white"; }
+                        }
+                        else if (customTag) { cellBg = customTag.color; cellColor = "white"; }
+                        else if (v === "0800-1530") cellBg = "#dcfce7"; else if (v === "1630-1830") cellBg = "#fef9c3"; else if (v === "1930-2350") cellBg = "#dbeafe";
+                        tableHtml += `<td style="font-size:9px; border:1px solid #000; background-color:${cellBg} !important; color:${cellColor} !important; text-align:center;">${v}</td>`;
+                    }
+                    tableHtml += `<td style="font-weight:bold; border:2px solid #000; text-align:center;">${offCount}</td></tr>`;
+                });
+            });
+            tableHtml += `</tbody></table></div>`;
+            const box = document.getElementById('modalBox'); box.style.maxWidth = "1400px"; box.style.width = "98%";
+            box.innerHTML = `<div class="bg-slate-900 p-4 flex items-center justify-between text-white no-print"><button type="button" onclick="window.renderAdminTools()"><i data-lucide="arrow-left"></i></button><div class="flex items-center gap-2"><button type="button" onclick="window.print()" class="bg-blue-600 px-6 py-2 rounded-lg text-xs flex items-center gap-2"><i data-lucide="printer"></i> 列印全月班表</button><button type="button" onclick="window.closeModal()" class="bg-slate-700 px-4 py-2 rounded-lg text-xs flex items-center gap-1"><i data-lucide="x" class="w-4 h-4"></i> 關閉</button></div></div><div class="max-h-[80vh] overflow-auto bg-slate-100 p-4">${tableHtml}</div>`;
+            document.getElementById('modalOverlay').classList.remove('hidden');
+            lucide.createIcons();
+        };
+
+        window.formatShiftTime = (raw) => {
+            if(!raw || raw === "--") return { display: "--", startNum: null };
+            let s = raw.split('-')[0].replace(':', '').trim(); 
+            if(s.length < 4) return { display: raw, startNum: null };
+            let hh = parseInt(s.substring(0,2));
+            let mm = parseInt(s.substring(2,4));
+            let startT = `${String(hh).padStart(2,'0')}:${String(mm).padStart(2,'0')}`;
+            let totalMin = hh * 60 + mm + 510;
+            let endT = `${String(Math.floor(totalMin/60)%24).padStart(2,'0')}:${String(totalMin%60).padStart(2,'0')}`;
+            return { display: `${startT}~${endT}`, startNum: parseInt(s) };
+        };
+
+        // 標記列：依用途分組，同名標記只顯示一次；手機收成底部一排
+        window.togglePalette = (open) => {
+            const p = document.getElementById('palette');
+            p.classList.toggle('open', open);
+            document.getElementById('paletteToggle').setAttribute('aria-expanded', p.classList.contains('open'));
+        };
+        window.pickTool = (id) => { window.selectedTool = id; window.togglePalette(false); window.renderToolbar(); };
+        window.renderToolbar = () => {
+            const groups = { "休假": ['休', '排休', '特', '補'], "上午": [], "下午": [], "晚上": [], "其他": [] };
+            if (window.isAdmin) {
+                window.sortCustomTagsByColor(window.customTags).forEach(({ text }) => {
+                    const hour = /^\d{4}/.test(text) ? parseInt(text.substring(0, 2), 10) : null;
+                    const g = window.isOffDayTag(text) ? "休假" : hour === null ? "其他" : hour < 12 ? "上午" : hour < 17 ? "下午" : "晚上";
+                    if (!groups[g].includes(text)) groups[g].push(text);
+                });
+                ["上午", "下午", "晚上"].forEach(g => groups[g].sort());
+            }
+            const chip = (id, label, tag = 'button') => {
+                const on = window.selectedTool === id;
+                const attrs = tag === 'button' ? ` type="button" onclick="window.pickTool('${id}')" aria-pressed="${on}"` : '';
+                return `<${tag}${attrs} class="chip${id === 'CLEAR' ? ' clear' : ''}${on && tag === 'button' ? ' on' : ''}" style="${id === 'CLEAR' ? '' : window.tagStyle(id)}">${label}</${tag}>`;
+            };
+            document.getElementById('toolbar').innerHTML = `<div class="pgroup"><div>${chip('CLEAR', '清除')}</div></div>` +
+                Object.entries(groups).filter(([, t]) => t.length).map(([name, t]) => `<div class="pgroup"><span>${name}</span><div>${t.map(x => chip(x, x)).join('')}</div></div>`).join('');
+            document.getElementById('paletteToggle').innerHTML = `<span>目前標記</span>${chip(window.selectedTool, window.selectedTool === 'CLEAR' ? '清除' : window.selectedTool, 'span')}<i data-lucide="chevron-up"></i>`;
+            lucide.createIcons();
+        };
+
+        window.cellClick = async (ds, m) => {
+            if(!window.isAdmin && !!window.lockedMonths[`${window.currentYear}-${window.currentMonth + 1}`]) return;
+            if(!window.schedule[ds]) window.schedule[ds] = {};
+            window.pushToUndo();
+            if(window.selectedTool === "CLEAR") delete window.schedule[ds][m]; else window.schedule[ds][m] = window.selectedTool;
+            await window.saveToFirebase(); window.render();
+        };
+
+        window.handleLoginBtnClick = () => { if(window.isAdmin) window.renderAdminTools(); else window.openLogin(); };
+
+        window.openLogin = () => {
+            const box = document.getElementById('modalBox');
+            box.style.maxWidth = "550px";
+            box.innerHTML = `<div class="p-8 text-center"><h3 class="text-xl font-bold text-slate-800">管理者驗證</h3><input type="password" id="pwdIn" class="w-full mt-6 bg-slate-50 border border-slate-200 rounded-lg py-5 text-center text-2xl font-bold outline-none" onkeydown="if(event.key==='Enter') window.verify()"><div class="grid grid-cols-2 gap-3 mt-8"><button type="button" onclick="window.closeModal()" class="py-4 font-bold text-slate-500 text-sm">取消</button><button type="button" onclick="window.verify()" class="bg-slate-900 text-white py-4 rounded-lg font-bold text-sm ">確認</button></div></div>`;
+            document.getElementById('modalOverlay').classList.remove('hidden');
+            setTimeout(() => document.getElementById('pwdIn').focus(), 100);
+        };
+
+        window.verify = async () => {
+            if(document.getElementById('pwdIn').value === window.PASS_MASTER) {
+                window.isAdmin = true; window.closeModal(); window.renderAdminTools(); window.render(); window.renderToolbar();
+            } else { 
+                await window.customAlert("密碼錯誤", "error"); 
+            }
+        };
+
+        window.handleLockClick = () => { if (!window.isAdmin) window.openLogin(); else { const key = `${window.currentYear}-${window.currentMonth + 1}`; window.lockedMonths[key] = !window.lockedMonths[key]; if (window.auth?.currentUser) window.fbSetDoc(window.getRef('lock_state', 'current'), { data: window.lockedMonths }); } };
+        window.logout = () => { window.isAdmin = false; window.closeModal(); window.render(); window.renderToolbar(); };
+        window.closeModal = () => { document.getElementById('modalOverlay').classList.add('hidden'); };
+        
+        window.saveNotes = async (field) => { 
+            if (!window.auth?.currentUser) return; 
+            const ref = window.getRef('footer_notes', `current_${window.currentStore}`); 
+            const elId = field === 'general' ? 'noteGeneral' : (field === 'staff' ? 'noteStaff' : 'noteAdmin');
+            const val = document.getElementById(elId).innerText;
+            await window.fbSetDoc(ref, { [field]: val }, { merge: true }); 
+        };
+        
+        window.changeMonth = async (v) => { 
+            window.currentMonth += v; 
+            if(window.currentMonth>11){
+                window.currentMonth=0;
+                window.currentYear++;
+                window.syncGovernmentHolidays(window.currentYear);
+            } 
+            if(window.currentMonth<0){
+                window.currentMonth=11;
+                window.currentYear--;
+                window.syncGovernmentHolidays(window.currentYear);
+            } 
+            window.staffGroups = []; window._personnelLoaded = false; window._activeStaff = null;
+            window.render(); 
+            await window.loadData(); 
+        };
+    </script>
+</body>
+</html>
